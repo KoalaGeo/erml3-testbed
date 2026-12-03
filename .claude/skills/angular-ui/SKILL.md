@@ -1,68 +1,79 @@
 ---
 name: angular-ui
 description: >-
-  Change the Angular 22 UI: panels, shared signal state, the snapshot data service and the ERML 3.0
-  GML parser. Use when showing a new ERML property in the information pane, adding a panel or control,
-  changing search or parent/child navigation, or fixing anything in ui/src/app that isn't map styling.
+  Change the Angular 22 UI: panels, feature overviews, charts, the full record, the linked-data
+  graph, the ICS strip, shared signal state, filters and the dataset indexes. Use when showing an
+  ERML property in a curated overview, adding a panel, chart or control, changing search, selection
+  or filters, or fixing anything in ui/src/app that isn't map styling.
 ---
 
 # Angular UI
 
-Standalone, zoneless Angular 22 with signals. One page, no router. Reads only the static snapshot.
+Standalone, zoneless Angular 22 with signals. One page, no router. Reads only static files in
+`ui/public/data/`.
 
 ## When to Use
 
-- Showing a new ERML property
-- Adding or changing a panel, control or banner
-- Search, selection, parent/child behaviour
-- Loading or caching snapshot data
+- Showing an ERML property in a curated overview, or a new chart
+- Adding or changing a panel, tab or control
+- Search, selection, history, filters, language
+- Indexes over the dataset (links, term usage, coverage, summaries)
 
 ## Quick Reference
 
 | File | Role |
 |------|------|
-| `state.service.ts` | Signals: panes, layers, selection, click hits, search, family filter; `open()`, `openIdentifier()` |
-| `data.service.ts` | `snapshot` resource (manifest + GeoJSON → `refs`, `byId`, `childrenOf`); `feature(ref)` fetches + parses GML; `search()`; `url()` |
-| `erml-gml.ts` | `parseFeatureCollection(xml)` → `FeatureInfo[]`; helpers `path`, `all`, `ref`, `qty`, `txt`, `period` |
-| `models.ts` | View models (`MineralOccurrenceInfo`, `MineInfo`, `FeatureRef`, `Manifest`) |
-| `info-panel.ts` | Renders a selected feature |
-| `layers-panel.ts`, `about-panel.ts`, `search-panel.ts` | Other panes |
-| `app.ts` / `app.html` / `app.scss` | Shell: banner, menu bar, notice, panes, footer |
+| `data.service.ts` | `dataset` resource → `data()` (a `Dataset`); `gml(feature)`; `url()`, `dataUrl()` |
+| `dataset.ts` | `get(identifier)`, `summary()`, `ofType()`, `linked()`, `using(href, narrower)`; maps `links`, `usage`, `usedAs`, `propTerms`, `coverage`; `valueChain()`, `footprint()` |
+| `vocab.ts` | `label(href, lang)`, `ancestors`, `children`, `descendants`, `isIcs`, `icsUnit`, `unitAt(ma, rank)`, `chartRow(rank)` |
+| `erml-view.ts` | Readers (`commodities`, `mineralisation`, `eventAges`, `estimates`, `statuses`, `currentStatus`, `preferredName`, `terms`) and formatters (`qty`, `range`, `period`, `num`) |
+| `state.service.ts` | Signals: `leftPane`, `rightPane`, `infoTab`, `colourBy`, `lang`, `layers`, `filters`, `selected`, `history`, `concept`, `clickHits`, `searchText`, `zoomRequest`; computed `visible`; `open()`, `back()`, `zoomTo()`, `showConcept()`, `setFilter()` |
+| `info-panel.ts` | Feature header and tabs: Overview, Full record, Linked data, GML, JSON |
+| `overviews.ts` | `OccurrenceOverview`, `MiningOverview`, `SystemOverview`, `Production`, `FeatureLink` |
+| `charts.ts` | SVG: `AgeChart`, `EstimateChart`, `Timeline`, `Compass`; `textWidth()` for label fitting |
+| `record-view.ts` | Recursive full record over `CLASSES`, "show unused properties" |
+| `relation-graph.ts` | Value-chain graph and edge table |
+| `code-view.ts` | Highlighted GML/JSON, copy and download |
+| `time-chart.ts` | ICS chart strip with age histogram |
+| `term-chip.ts` | `<app-term [href]>`: label in the chosen language, ICS swatch, synthetic style, opens the concept |
+| `explore-panel.ts`, `model-panel.ts`, `vocab-panel.ts`, `search-panel.ts`, `about-panel.ts` | Panes |
+| `app.ts` / `app.html` / `app.scss`, `src/styles.scss` | Shell and shared styles |
 
-Parser helpers work on direct children, by namespace URI:
+Reading a feature:
 
 ```ts
-const statuses = all(mine, 'er:status', 'er:MineStatus').map((s) => ({
-  status: ref(path(s, 'er:status')),
-  startDate: txt(path(s, 'er:startDate', 'gml:TimeInstant', 'gml:timePosition')),
-}));
-const grade = qty(path(cm, 'er:grade'));   // { value, uom }
+const data = this.data.data();                       // Dataset | undefined
+const mo = data?.get(identifier);                    // ErmlFeature
+const s = data?.summary(identifier);                 // commodities, ages, models, status, system, deposits
+for (const l of data?.linked(identifier) ?? []) l.other, l.prop, l.incoming;
 ```
 
-## Showing a New ERML Property
+## Showing an ERML Property
 
-1. Confirm it is in the GML (*View ERML 3.0 GML* on a feature). If not, map it first
-   (`geoserver-app-schema` skill).
-2. Add the field to the view model in `models.ts`.
-3. Parse it in `erml-gml.ts` with `path`/`all`/`ref`/`qty`.
-4. Render it in `info-panel.ts`; add the `synthetic` tag if the source is synthetic.
-5. Update `docs/3-features/feature-information.md` and `docs/2-specification/erml-3.0-coverage.md`.
+1. Confirm the data has it (Full record tab, or the ERML model panel). If not, add it to the class
+   table and generator (`erml-data` skill). The record, GML and JSON tabs then show it already.
+2. For a curated overview, add a reader to `erml-view.ts` if it needs logic, and render it in
+   `overviews.ts`. Show terms with `<app-term>`, never raw labels.
+3. Update `docs/3-features/feature-information.md`.
 
 ## Rules
 
-1. Standalone components, inline templates and styles, `inject()`, `@if`/`@for`/`@switch`.
-2. State in signals; derive with `computed`, react with `effect`. No zone.js.
-3. URLs from `document.baseURI` (`DataService.url()`); never root-relative.
-4. Parse GML by namespace and local name only.
-5. Anything the UI needs must be in the snapshot; no calls to GeoServer.
-6. Prettier: 100 columns, single quotes (`ui/.prettierrc`).
-7. Check with `cd ui && npx ng build` and by clicking through the sample data (`npm start`).
+1. Standalone components, inline templates, `inject()`, `@if`/`@for`/`@switch`/`@let`.
+2. State in signals; derive with `computed`, react with `effect`, load with `resource`. No zone.js.
+3. Shared CSS goes in `src/styles.scss`: component styles have a 4 kB warning and 8 kB error budget.
+4. `@for` track keys must be unique (ICS units repeat across ranks: track by `rank + href`).
+5. URLs from `document.baseURI` (`DataService.url()`); never root-relative.
+6. Generic views (`record-view`, `model-panel`, GML) stay driven by `CLASSES`; no special cases.
+7. Filters: add to `Filters` and `visible` in `StateService`; mines and plants follow their deposits.
+8. `Json` is `any` because templates read nested ERML values and the TS config forbids index access.
+9. Prettier: 100 columns, single quotes (`ui/.prettierrc`).
+10. Check with `cd ui && npx ng build` and by clicking through (`npm start`), console clear.
 
 ## Loading Files
 
 | File | When to read |
 |------|--------------|
 | `docs/3-features/*.md` | Behaviour of each feature |
-| `docs/5-technical/architecture.md` | Component overview |
-| `.claude/skills/erml-3/references/encoding.md` | GML shapes to parse |
+| `docs/5-technical/architecture.md` | Modules and data flow |
+| `.claude/skills/erml-3/references/encoding.md` | Shapes of ERML JSON values |
 | `.claude/skills/maplibre-map/SKILL.md` | Map changes |

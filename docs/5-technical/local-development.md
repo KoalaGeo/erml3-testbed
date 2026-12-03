@@ -5,86 +5,56 @@
 | **status** | current |
 | **updated** | 2026-12-03 |
 
-> Run the UI against the committed snapshot with Node alone. Run GeoServer only to change mappings or
-> produce a new snapshot.
+> Clone, install, run. The dataset is committed, so the UI works straight away.
 
 ---
 
-## UI Only
+## Prerequisites
 
-Needs Node 22 and npm.
+| Tool | Version | For |
+|------|---------|-----|
+| Node.js | 22.18 or later (type stripping on by default) | UI, data tools |
+| npm | 11 | UI |
+| Python | 3.10+ | `tools/build_vocabularies.py` only |
+| xmllint (libxml2-utils) and curl | any | `tools/validate-gml.mjs` only |
+
+## Run the UI
 
 ```bash
 cd ui && npm ci
-cd ui && npm start           # http://localhost:4200, serves ui/public/data
+cd ui && npm start                        # http://localhost:4200
 ```
 
-To check the build as Pages serves it:
+As GitHub Pages serves it:
 
 ```bash
 cd ui && npx ng build --base-href /erml3-testbed/
 ```
 
-Serve `ui/dist/erml-testbed/browser` under an `/erml3-testbed/` path to try it (for example, symlink
-it into an empty folder as `erml3-testbed` and run `python3 -m http.server` there).
+Serve `ui/dist/erml-testbed/browser` under `/erml3-testbed/` with any static server.
 
-## Sample Snapshot Without GeoServer
-
-The mock WFS serves `tools/fixtures/` in GeoServer's shape:
+## Check the data
 
 ```bash
-python3 tools/mock_wfs.py --port 8089 &
-python3 tools/export_static.py --wfs http://127.0.0.1:8089/geoserver/ows --sample
-python3 tools/test_export.py
+node tools/check-data.mjs
+node tools/generate-data.mjs --check
+node tools/validate-gml.mjs               # first run fetches 75 schemas into .cache/schemas
 ```
 
-The UI shows a "sample snapshot" banner for this output.
+## Layout
 
-## GeoServer
+| Path | Content |
+|------|---------|
+| `ui/public/data/` | The dataset and vocabularies (generated; don't edit by hand) |
+| `ui/public/schemas/erml-3.0/` | ERML 3.0 RC XSDs |
+| `ui/public/fonts/` | Noto Sans Medium glyph PBFs for map labels |
+| `ui/src/app/` | The app; see [architecture.md](architecture.md) |
+| `tools/` | Data tools; see [data-tools.md](data-tools.md) |
 
-### Prerequisites
+## Debugging tips
 
-| Need | Where |
-|------|-------|
-| Maven + JDK 17+ | to build the WAR (`geoserver/pom.xml`, GeoServer 3.0.2 with App-Schema) |
-| `erml3.gpkg` | from the maintainer; not in the repository |
-| `runtime/jre/Contents/Home` | a JRE in macOS bundle layout (gitignored) |
-| `runtime/geoserver/start.jar` | a Jetty distribution (gitignored) |
-
-`tools/run_geoserver.sh` is written for macOS. On Linux, edit `JAVA_HOME` in the script or symlink a
-JRE to `runtime/jre/Contents/Home`.
-
-### Point GeoServer at your GeoPackage
-
-Two files hold absolute paths from the maintainer's machine. Change both:
-
-| File | Key |
-|------|-----|
-| `geoserver_data/app-schema.properties` | `erml.gpkg` |
-| `geoserver_data/workspaces/er/OccurrenceSummary/datastore.xml` | `database` |
-
-Don't commit your local paths.
-
-### Build and run
-
-```bash
-mvn -f geoserver/pom.xml clean package
-tools/run_geoserver.sh       # http://127.0.0.1:8088/geoserver, PORT=... to change
-```
-
-The data directory uses GeoServer's default security configuration. Keep it on 127.0.0.1 (the script
-binds there) and don't expose it.
-
-### Export a snapshot
-
-```bash
-python3 tools/export_static.py --max-features 200   # quick partial check
-python3 tools/export_static.py                      # full export
-```
-
-See [snapshot-export.md](snapshot-export.md).
-
-## Dev Server Proxy
-
-`ui/proxy.conf.json` forwards `/geoserver/**` to `127.0.0.1:8088`. The UI no longer calls it, but it
-lets you open GeoServer responses on the dev server's origin while comparing them with the snapshot.
+| Want | Do |
+|------|----|
+| Inspect the dataset in the console (dev build) | `ng.getComponent(document.querySelector('app-root')).data.data()` |
+| Open a feature by identifier | `...state.open('http://example.org/erml3-test/id/mine/200001', { zoom: true })` |
+| See one feature's GML without the UI | `node tools/validate-gml.mjs --limit 1 --out /tmp/gml` |

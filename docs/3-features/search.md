@@ -4,23 +4,23 @@
 |---|---|
 | **status** | ✅ complete |
 | **updated** | 2026-12-03 |
-| **code** | `ui/src/app/search-panel.ts`, `DataService.search()` |
 
-> Find mineral occurrences and mines by name, in the browser.
+> Finds features by name, `gml:identifier` or `gml:id`, and vocabulary terms by label.
 
 ---
 
 ## Behaviour
 
-- Case-insensitive "contains" match on `name`. Mines also match any of their other `er:mineName`
-  values (the index's `names`), so a mine can be found by a former or alternative name.
-- Scope: all, mineral occurrences only, or mines only.
-- Up to 25 results per type, sorted by name. Mines are badged "Mine"; occurrences show their `er:type`.
-- Choosing a result opens it in the Information pane and centres the map (zoom 9 or closer). The pane's
-  "← Search results" link returns to the list; the query and results persist while you browse.
+| Aspect | Behaviour |
+|--------|-----------|
+| Input | Case-insensitive substring, from two characters |
+| Features | All six types; names that start with the text first, then alphabetical; up to 60 shown |
+| Terms | Terms the data uses (and all ICS units), matched on any label including the 12 ICS languages; sorted by how many features use them, including narrower terms |
+| Result click | A feature opens and the map moves to it; a term opens in the vocabulary browser |
+| State | The text is kept when switching panes |
 
-## Compared with the WFS version
+## Files
 
-The GeoServer version sent a `fes:PropertyIsLike` filter on `gml:name` (and
-`er:mineName/er:MineName/er:mineName` for mines) per type. The static version searches the index the
-export built from the same properties, so results match without a round trip.
+| File | Role |
+|------|------|
+| `ui/src/app/search-panel.ts` | The pane |

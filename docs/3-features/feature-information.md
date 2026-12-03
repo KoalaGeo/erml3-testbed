@@ -4,51 +4,56 @@
 |---|---|
 | **status** | ✅ complete |
 | **updated** | 2026-12-03 |
-| **code** | `ui/src/app/info-panel.ts`, `erml-gml.ts`, `models.ts`, `data.service.ts` |
 
-> The Information pane shows the selected feature's ERML 3.0 content, parsed in the browser from the
-> feature's GML document.
+> The selected feature in five tabs: a curated overview, the full record, its links, and its GML and
+> JSON encodings. Every heading names the ERML property it shows.
 
 ---
 
-## How it loads
+## Header
 
-1. A click, search result or link gives a `FeatureRef` from the index (id, name, type).
-2. `DataService.feature()` fetches `data/gml/<Type>/<gml:id>.xml` (cached, 64 most recent).
-3. `parseFeatureCollection()` walks the document by namespace and local name into a
-   `MineralOccurrenceInfo` or `MineInfo`.
-4. The panel renders the view model. *View ERML 3.0 GML* links to the same document.
+Type badge, `synthetic` tag, name, `gml:identifier`, `gml:id`, feature type, and a count of the
+vocabulary terms, schemes and links in the record. Back returns along the trail of opened features;
+⌖ moves the map to the feature (a mineral system fits its footprint).
 
-## Mineral occurrence
+## Overview
 
-| Section | ERML 3.0 source |
-|---------|-----------------|
-| Identifier, title | `gml:identifier`, `gml:name` |
-| Type | `er:type` |
-| Deposit model | `er:classification/er:MineralDepositModel/er:mineralDepositType` |
-| Expression, form, shape | `er:expression`, `er:form`, `er:shape` (`swe:Category` labels) |
-| Parent | `er:parent` (link opens it) |
-| Location, accuracy, located by | `gsmlb:occurrence/gsmlb:MappedFeature`: `gsmlb:shape`, `gsmlb:positionalAccuracy`, `gsmlb:observationMethod` |
-| Children | snapshot index (occurrences whose `er:parent` is this one) |
-| Commodities | `er:commodityDescription/er:Commodity`, sorted by `er:commodityRank` |
-| Ore estimates | `er:oreEstimate/er:OreMeasureObservation`, newest first; table of PVR, PBR, MRS, IDR, IFR columns with tonnage and grade (contained amount beneath); other categories listed separately |
-| Composition *(synthetic)* | `er:composition/er:EarthResourceMaterial` |
-| Exploration history *(synthetic)* | `er:explorationHistory/er:ExplorationActivity` |
-| Sources | `er:sourceReference/cit:CI_Citation/cit:title` |
-| Mining activities | count of `er:resourceExtraction` |
+| Type | Sections |
+|------|----------|
+| Mineral occurrence | Type, deposit type, mineral system, parent, purpose · commodities with rank, importance and end use · geologic history on an ICS chart with event processes, environments and named ages · ore estimates per statement (JORC, NI 43-101, UNFC, non-compliant) as bars with grade and contained metal · composition, form, shape, expression · size and attitude with a strike/dip compass · exploration timeline with results · supergene modification · linked activities and children |
+| Mine | Other names · status history timeline · linked activities, plants and mines · each mining activity inline (as the GML writes it) with products and waste · location accuracy |
+| Mining activity | Duration, ore processed, deposit, mine, mining type · mined material with proportions · products · waste with amount, dimensions, impacts, storage and contained metal |
+| Processing plant | Other names, status, linked activities and mines |
+| Processing activity | Duration, ore processed, plant · process flow (`er:processingType` in order) · feed material · products with grade and recovery · tailings |
+| Mineral system | Association type, resource count, mineralisation age span · occurrences by type · resultant resources |
 
-## Mine
+Term chips show the vocabulary label (ICS units in the chosen language, with their chart colour);
+hovering shows the scheme, URI and definition; clicking opens the term in the vocabulary browser.
+Test bed terms have a dashed border.
 
-| Section | ERML 3.0 source |
-|---------|-----------------|
-| Status (one line each) | `er:status/er:MineStatus`: status, start, end |
-| Names | `er:mineName/er:MineName` (preferred marked) |
-| Location, accuracy, located by | `er:occurrence/er:MiningFeatureOccurrence` |
-| Mining activities | `er:relatedActivity/er:MiningActivity`: duration, mining type *(synthetic)*, ore processed, products with grades, waste *(synthetic)* |
-| Related mines | `er:relatedMine` |
+## Full record
 
-## Not shown yet
+Generated from the class table: every property of the class in XSD order with its namespace prefix,
+nested objects as expandable blocks, links as buttons. *Show unused properties* adds the properties
+the record leaves empty, with their kind and cardinality.
 
-`er:commodityImportance`, `er:cutOffGrade`, `er:includesReserves`, product `er:recovery`, lifespan
-versions, and mine source references are published but not displayed. See the
-[coverage table](../2-specification/erml-3.0-coverage.md).
+## Linked data
+
+See [linked-data.md](linked-data.md).
+
+## GML and JSON
+
+The GML is written in the browser by `erml-gml.ts` from the JSON, with linked mineral systems and
+activities inline where the class table says so. Both views highlight syntax, link URIs, and offer
+copy and download. CI validates the same writer's output for every feature against the ERML 3.0 XSDs.
+
+## Files
+
+| File | Role |
+|------|------|
+| `info-panel.ts` | Header and tabs |
+| `overviews.ts` | Occurrence, mining and mineral system overviews; products and waste |
+| `charts.ts` | Age chart, estimate bars, timelines, compass |
+| `record-view.ts` | Schema-driven record |
+| `code-view.ts` | GML and JSON |
+| `term-chip.ts` | Vocabulary term chip |

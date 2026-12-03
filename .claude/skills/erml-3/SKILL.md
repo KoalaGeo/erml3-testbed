@@ -1,24 +1,26 @@
 ---
 name: erml-3
 description: >-
-  EarthResourceML 3.0 (RC) classes, properties, vocabularies and GML encoding as published by this
-  test bed. Use when reasoning about what an ERML 3.0 feature can contain, choosing where a new value
-  belongs, reading or writing er:/gsmlb:/swe: XML, interpreting ore estimates (Reserve, Resource,
-  CommodityMeasure), or comparing what is mapped against the full model.
+  EarthResourceML 3.0 (RC) classes, properties, vocabularies and encodings as used by this test bed.
+  Use when reasoning about what an ERML 3.0 feature can contain, choosing where a new value belongs,
+  reading or writing the ERML JSON or er:/gsmlb:/swe: GML, interpreting ore estimates (Reserve,
+  Resource, CommodityMeasure), linking features along the value chain, or picking a vocabulary.
 ---
 
 # ERML 3.0
 
-EarthResourceML 3.0 describes mineral occurrences, mines, mining activities and their commodities,
-ore estimates and products. This repo publishes it from GeoServer App-Schema and reads it in the UI.
+EarthResourceML 3.0 describes the mineral value chain: mineral systems, occurrences and their
+geology, commodities and ore estimates, mines, mining and processing activities, plants, products
+and waste. This test bed populates every feature type with synthetic data in an ERML JSON encoding
+and writes ERML 3.0 GML from it.
 
 ## When to Use
 
 - Deciding which ERML class or property a value belongs to
-- Reading a feature's GML (`ui/public/data/gml/...`) or writing parser code for it
-- Adding a property to a mapping or to the UI
-- Explaining ore estimate structure (observation → ore amount → measure details)
-- Checking what the 3.0 schema allows that the test bed doesn't publish yet
+- Reading or writing a feature in `ui/public/data/*.geojson`, or its GML
+- Adding a property to the class table, the generator or a UI overview
+- Explaining ore estimates (observation → ore amount → commodity measures)
+- Choosing a vocabulary scheme for a coded property
 
 ## Quick Reference
 
@@ -31,46 +33,56 @@ ore estimates and products. This repo publishes it from GeoServer App-Schema and
 | `cit` / `gco` | `http://standards.iso.org/iso/19115/-3/cit/1.0` / `.../gco/1.0` |
 | `xlink` | `http://www.w3.org/1999/xlink` |
 
-Published feature types: `er:MineralOccurrence`, `er:Mine`, `er:MiningActivity`, `er:Commodity`,
-`gsmlb:MappedFeature`.
+Feature types and the links of the value chain (both directions recorded):
 
-Core shapes:
+| From | Property | To | Inverse |
+|------|----------|----|---------|
+| `er:MineralSystem` | `resultantResource` | `er:MineralOccurrence` | `geneticDescription` |
+| `er:MineralOccurrence` | `parent` / `child` | `er:MineralOccurrence` | each other |
+| `er:MineralOccurrence` | `resourceExtraction` | `er:MiningActivity` | `deposit` |
+| `er:Mine` | `relatedActivity` | `er:MiningActivity` | `associatedMine` |
+| `er:Mine` | `relatedPlant` | `er:ProcessingPlant` | `relatedMine` |
+| `er:ProcessingPlant` | `relatedActivity` | `er:ProcessingActivity` | `associatedPlant` |
+
+Core shape of an occurrence:
 
 ```
-er:MineralOccurrence  (er:EarthResource → gsmlb:GeologicFeature)
-├── gml:identifier, gml:name
-├── gsmlb:occurrence/gsmlb:MappedFeature/gsmlb:shape      location
-├── er:type → mineral-occurrence-type                     project, deposit, occurrence, ...
-├── er:commodityDescription/er:Commodity [1..*]           er:commodity, er:commodityRank
-├── er:composition/er:EarthResourceMaterial [1..*]        mandatory
-├── er:oreEstimate/er:OreMeasureObservation [0..*]
-│   └── er:oreAmount/(er:Reserve | er:Resource | er:Endowment | ...)
-│       ├── er:ore (swe:Quantity), er:category
-│       └── er:measureDetails/er:CommodityMeasure         grade, commodityAmount, commodityOfInterest → #Commodity
-├── er:parent, er:child                                   hierarchy (project → deposits)
-└── er:resourceExtraction → er:MiningActivity
-
-er:Mine  (er:MiningFeature)
-├── er:mineName/er:MineName [1..*]                        isPreferred
-├── er:status/er:MineStatus [1..*]                        status, startDate, endDate
-├── er:occurrence/er:MiningFeatureOccurrence              location
-└── er:relatedActivity/er:MiningActivity                  oreProcessed, producedMaterial/er:Product, producedWaste
+er:MineralOccurrence
+├── gml:identifier, gml:name, gsmlb:occurrence/gsmlb:MappedFeature (location)
+├── gsmlb:geologicHistory/gsmlb:GeologicEvent         ages as Ma + ICS named ages
+├── er:composition/er:EarthResourceMaterial [1..*]    host rock, ore, alteration product
+├── er:dimension, er:planarOrientation, er:linearOrientation
+├── er:explorationHistory/er:ExplorationActivity
+├── er:commodityDescription/er:Commodity [1..*]       commodity, rank, importance, end use
+├── er:type                                           project, deposit, prospect, occurrence
+├── er:oreEstimate/er:OreMeasureObservation
+│   └── er:oreAmount/(Reserve | Resource | Endowment | TotalProduction | UNFCClassification)
+│       ├── er:ore, er:category
+│       └── er:measureDetails/er:CommodityMeasure     grade, commodityAmount, commodityOfInterest → #Commodity
+├── er:classification/er:MineralDepositModel          deposit type, mineral system type
+└── er:supergeneModification/er:SupergeneProcess
 ```
 
 Rules of thumb:
 
-1. Classifiers are by reference: `xlink:href` = vocabulary URI, `xlink:title` = label.
-2. Quantities are `swe:Quantity` with `swe:uom/@code` and `swe:value`.
-3. `er:commodityOfInterest` points at a sibling `er:Commodity` by `#gml:id`.
-4. Mandatory but unknown → `xsi:nil="true"` with `nilReason`, or an OGC nil URI for a missing term.
-5. Parse by namespace URI and local name, never by prefix.
+1. Coded values are vocabulary URIs: `term` → `xlink:href` + `xlink:title`; `category` →
+   `swe:Category`. Never invent a CGI or ICS URI; check `ui/public/data/vocabularies.json`.
+2. Quantities are `swe:Quantity` (`{ value, uom }`); ranges `swe:QuantityRange` or
+   `gsmlb:GSML_QuantityRange`.
+3. Features link by `gml:identifier`, both directions recorded.
+4. `er:commodityOfInterest` points at an `er:Commodity` by `gml:id` (`#id`, or `<identifier>#id`
+   across features).
+5. Geologic ages: numeric bounds in Ma plus the ICS units that contain them.
+6. Mandatory but unknown: `null` in JSON → `xsi:nil="true" nilReason="unknown"`.
 
 ## Loading Files
 
 | File | When to read |
 |------|--------------|
-| `references/schema.md` | Every class and property in the 3.0 RC XSDs, with cardinality |
-| `references/encoding.md` | GML examples, vocabularies, how this repo encodes identifiers and links |
-| `docs/2-specification/erml-3.0-coverage.md` | What is mapped, from which source, and shown in the UI |
-| `geoserver_data/www/schemas/erml-3.0/*.xsd` | Definitions and annotations (authoritative) |
-| `ui/public/data/gml/MineralOccurrence/*.xml` | Real published examples |
+| `references/encoding.md` | One feature in JSON and GML side by side; terms, ages, estimates, links, nils |
+| `references/schema.md` | How the 35 classes nest; abstract classes; using the class table in code |
+| `ui/src/app/erml-schema.ts` | The class table: every property in XSD order with kind and cardinality (authoritative for this repo) |
+| `docs/2-specification/erml-3.0-coverage.md` | How often the dataset fills each property; what is left empty |
+| `docs/2-specification/erml-json.md` | The JSON encoding rules and checks |
+| `docs/2-specification/vocabularies.md` | Schemes, sources and the test bed vocabularies |
+| `ui/public/schemas/erml-3.0/earthresourceml.xsd` | The ERML 3.0 RC schema (definitions and annotations) |

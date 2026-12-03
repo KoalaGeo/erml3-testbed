@@ -1,51 +1,49 @@
 # ERML 3.0 Test Bed
 
-> EarthResourceML 3.0 in practice: GeoServer App-Schema publishes it, a static MapLibre site reads it.
+> EarthResourceML 3.0 in practice: a fully attributed synthetic dataset, joined to the CGI
+> vocabularies and the ICS chart, presented by a static MapLibre site with no server.
 
-The test bed takes the Geoscience Australia EarthResource WFS (ERML 2.0), remaps it to the
-EarthResourceML 3.0 release candidate, publishes it through GeoServer App-Schema as WFS 2.0, and
-presents it in a map UI. The site you browse is a static snapshot of that WFS output: every detail
-it shows is parsed from the ERML 3.0 GML document of the feature.
+The test bed shows what a reader can do with data that follows the EarthResourceML 3.0 release
+candidate. Every ERML feature type in the value chain is populated, from mineral systems through
+occurrences, mines and mining activities to processing plants, and every coded value is a
+vocabulary URI. The site reads it straight from this repository, labels it in twelve languages from
+the vocabularies, places it on the ICS chart, and writes schema-valid ERML 3.0 GML for any feature.
 
 **Live site:** <https://koalageo.github.io/erml3-testbed/> (once GitHub Pages is enabled; see
 [deployment](docs/5-technical/deployment.md)).
 
 ## Quick Start
 
-Run the UI against the snapshot committed in `ui/public/data`:
-
 ```bash
 cd ui && npm ci && npm start          # http://localhost:4200
 ```
 
-Rebuild the snapshot from GeoServer (needs the GeoPackage; see
-[local development](docs/5-technical/local-development.md)):
+No server, database or API key is needed: the data is in `ui/public/data`.
 
-```bash
-mvn -f geoserver/pom.xml clean package   # build the GeoServer WAR
-tools/run_geoserver.sh                   # http://127.0.0.1:8088/geoserver
-python3 tools/export_static.py           # writes ui/public/data
-```
+## What It Shows
+
+| | |
+|---|---|
+| **Map** | Occurrences, mines, processing plants, mineral-system footprints, value-chain links and strike/dip symbols; colour by commodity, ICS age, deposit type or occurrence type |
+| **SKOS filters** | Pick "precious metal" and get gold, silver and the platinum group; pick "Archean" and get every Neoarchean deposit; mines and plants follow their deposits |
+| **ICS chart strip** | Eons, eras and periods in the official colours, a histogram of mineralisation ages, labels in 12 languages; click a unit to filter |
+| **Feature overview** | Geologic history on the time scale, resource and reserve estimates by category, mine status timeline, orientation compass, process flow, products and waste |
+| **Full record** | Every ERML property of the feature in schema order, and the ones it leaves empty |
+| **Linked data** | The value chain around a feature as a graph, with the ERML association properties |
+| **GML and JSON** | The ERML 3.0 GML document for any feature (validated against the XSDs in CI), and its JSON |
+| **ERML model** | All 35 classes and their properties, with how often the dataset fills each and which vocabularies they use |
+| **Vocabularies** | 313 terms from 34 schemes: definitions, hierarchy, ICS ages, links to the source, and where each term is used |
 
 ## Project Structure
 
 ```
 erml3-testbed/
-├── geoserver/              # Maven WAR overlay: GeoServer 3.0 + App-Schema + features templating
-├── geoserver_data/         # GeoServer data directory
-│   ├── app-schema-mappings/  # GeoPackage → ERML 3.0 mapping files (the heart of the test bed)
-│   ├── styles/             # SLDs (ported to MapLibre in ui/src/app/config.ts)
-│   ├── workspaces/         # er (ERML 3.0) and gsmlb (GeoSciML Basic) layers
-│   └── www/schemas/erml-3.0/ # the ERML 3.0 RC schemas, served by GeoServer and copied into snapshots
-├── tools/
-│   ├── run_geoserver.sh    # start GeoServer with this data directory
-│   ├── export_static.py    # WFS 2.0 → static snapshot (stdlib Python)
-│   ├── mock_wfs.py         # GeoServer stand-in serving tools/fixtures
-│   ├── test_export.py      # tests for the export
-│   └── fixtures/           # synthetic GetFeature responses
+├── tools/                  # generator, checks, GML validation, vocabulary build (Node, Python stdlib)
 ├── ui/                     # Angular 22 + MapLibre GL JS site
-│   ├── src/app/            # components, data service, GML parser, map style
-│   └── public/data/        # the published snapshot (generated; committed)
+│   ├── src/app/            # class table, GML writer, dataset indexes, components
+│   └── public/
+│       ├── data/           # the dataset and vocabularies (generated; committed)
+│       └── schemas/        # ERML 3.0 RC XSD
 ├── docs/                   # project documentation
 └── .claude/skills/         # agent skills for working on this repo
 ```
@@ -53,29 +51,21 @@ erml3-testbed/
 ## How It Works
 
 ```
- GA EarthResource WFS ──▶ GeoPackage ──▶ GeoServer App-Schema ──▶ tools/export_static.py ──▶ ui/public/data ──▶ MapLibre UI
-   (ERML 2.0)          (+ synthetic fill)   (ERML 3.0, WFS 2.0)       (snapshot)              (static files)     (GitHub Pages)
+ CGI SKOS vocabularies ─┐
+ ICS chart (Turtle) ────┼─▶ build_vocabularies.py ─▶ vocabularies.json ─┐
+ test bed schemes ──────┘                                              ├─▶ Angular + MapLibre ─▶ GitHub Pages
+ erml-schema.ts (class table) ─▶ generate-data.mjs ─▶ *.geojson ────────┘     (GML written in the browser)
+                                  check-data.mjs, validate-gml.mjs (CI)
 ```
 
-1. **Harvest.** The GA ERML 2.0 WFS is harvested into a GeoPackage, and synthetic records fill the
-   parts of ERML 3.0 GA cannot supply. The harvest scripts are not in this repository yet.
-2. **Publish.** GeoServer App-Schema maps the GeoPackage tables to ERML 3.0 features and serves
-   them as WFS 2.0 GML and WMS.
-3. **Snapshot.** `tools/export_static.py` pages through WFS GetFeature and writes one GML document per
-   feature, GeoJSON point indexes derived from that GML, a manifest, and the schemas.
-4. **Present.** The Angular UI draws the indexes with MapLibre and parses a feature's GML when you
-   open it. GitHub Pages hosts the result; no server runs in production.
-
-## Features
-
-- **Map** of mineral occurrences by first commodity and mines by most recent status, with the
-  GeoServer SLD symbology ported to MapLibre and an HTML legend
-- **Feature information** parsed from ERML 3.0 GML: commodities, JORC ore estimates by category,
-  composition, exploration history, mine names and statuses, mining activities, products and waste
-- **Parent and child occurrences**: open a project to list its deposits, then filter the map to them
-- **Search** by name, including every `er:mineName` of a mine
-- **View ERML 3.0 GML** for any feature: the document GeoServer published, schema-located
-- **Sample snapshot** from synthetic fixtures, so the UI runs without GeoServer
+1. **Vocabularies.** CGI and ERML SKOS schemes and the ICS chart are read from pinned commits of
+   their source repositories; five small test bed schemes fill the gaps.
+2. **Data.** A seeded generator writes the six feature types as GeoJSON whose properties use ERML
+   element names, guided by the class table in `ui/src/app/erml-schema.ts`.
+3. **Checks.** CI checks every property against the class table and vocabularies, confirms the data
+   matches a fresh run, and validates every feature as ERML 3.0 GML with xmllint.
+4. **Present.** The UI loads the files, indexes links and term usage, and draws everything in the
+   browser. GitHub Pages hosts it.
 
 ## Commands
 
@@ -84,25 +74,22 @@ erml3-testbed/
 cd ui && npm start                       # dev server on :4200
 cd ui && npx ng build                    # production build → ui/dist/erml-testbed/browser
 
-# GeoServer
-mvn -f geoserver/pom.xml clean package   # build the WAR
-tools/run_geoserver.sh                   # run on :8088 (PORT=... to change)
-
-# Snapshot
-python3 tools/export_static.py                    # full export from GeoServer
-python3 tools/export_static.py --max-features 200 # quick partial export
-python3 tools/test_export.py                      # export tests (mock WFS)
+# Data
+node tools/generate-data.mjs             # regenerate the dataset
+node tools/check-data.mjs                # dataset rules
+node tools/validate-gml.mjs              # validate every feature as ERML 3.0 GML (xmllint)
+python3 tools/build_vocabularies.py --cache .vocab-cache   # rebuild the vocabularies
 ```
 
 ## Documentation
 
-Start at [docs/README.md](docs/README.md). The data contract between the export and the UI is
-[docs/2-specification/static-snapshot.md](docs/2-specification/static-snapshot.md), and which parts of
-ERML 3.0 are populated is [docs/2-specification/erml-3.0-coverage.md](docs/2-specification/erml-3.0-coverage.md).
+Start at [docs/README.md](docs/README.md). The encoding is
+[docs/2-specification/erml-json.md](docs/2-specification/erml-json.md), and which parts of ERML 3.0
+are populated is [docs/2-specification/erml-3.0-coverage.md](docs/2-specification/erml-3.0-coverage.md).
 
 ## Data
 
-Mineral occurrence, mine and mining activity records © Geoscience Australia, CC BY 4.0, remapped to
-ERML 3.0. Synthetic content (composition, exploration history, mining type, products, waste) is
-invented test data and is marked as such in the UI. Identifiers are minted under
-`http://example.org/erml3-test/id/` so they are never mistaken for GA records.
+All features are invented test data; names, places and figures do not describe real deposits or
+mines. Identifiers are minted under `http://example.org/erml3-test/id/` so they are never mistaken
+for real records. Vocabularies: CGI and EarthResourceML vocabularies (CGI, CC BY 4.0) and the
+International Chronostratigraphic Chart (International Commission on Stratigraphy, CC BY 4.0).
