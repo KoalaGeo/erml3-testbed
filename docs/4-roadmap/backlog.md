@@ -5,8 +5,7 @@
 | **status** | current |
 | **updated** | 2026-12-03 |
 
-> Work not yet started, grouped by theme. ERML 3.0 can carry much more than the UI shows; most of
-> these items surface it.
+> Work not yet started, grouped by theme.
 
 ---
 
@@ -14,39 +13,31 @@
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Commodity filter using every commodity, not just the first | 💡 | Needs a `commodities` array in the MO index; MapLibre `in` expression |
-| Ore estimate chart (tonnage and grade by category over time) | 💡 | Data is already in each MO document |
-| Mine status timeline | 💡 | `er:status` carries start and end dates |
-| Show `er:commodityImportance`, `er:cutOffGrade`, `er:includesReserves`, product `er:recovery` | 📋 | Published, parsed fields missing; see [coverage](../2-specification/erml-3.0-coverage.md) |
-| Map `er:ProcessingPlant` (synthetic) | 💡 | No GA source; would need GeoPackage tables |
-| Mining activities as a clickable layer with an info view | 💡 | Index exists; no GML documents are written for activities yet |
+| Resource estimates over time (tonnage and metal by category per statement year) | 💡 | Statements exist for several years per deposit |
+| Compare JORC / NI 43-101 categories with UNFC classes side by side | 💡 | Both are in the data for some deposits |
+| Dimension and orientation on the map at large scale (ellipse by length and width) | 💡 | `er:dimension`, `er:planarOrientation` |
+| Production summary for a mine across its activities | 💡 | Products and recovery per activity |
+| Fill the 15 empty properties ([coverage](../2-specification/erml-3.0-coverage.md#left-empty)) | 📋 | Generator change; the UI shows them automatically |
 
-## Navigation and Sharing
-
-| Item | Status | Notes |
-|------|--------|-------|
-| Deep links: one URL per feature (`#MineralOccurrence/<id>`) | 📋 | Hash keeps it static-host friendly |
-| Mine ↔ occurrence links (`er:relatedMine`, `er:deposit`) navigable | 💡 | Currently text; hrefs come from GeoPackage columns, so verify they resolve first |
-
-## Data and Publishing
+## Interoperability
 
 | Item | Status | Notes |
 |------|--------|-------|
-| First full snapshot | 📋 | [current.md](current.md) |
-| Validate every snapshot GML document against the ERML 3.0 XSDs in CI | 📋 | `xmllint --schema` on a sample, or all on release |
-| Commit `tools/write_mappings.py` and the harvest scripts | 📋 | Mapping headers already point at it |
-| Relative GeoPackage paths (`app-schema.properties`, `OccurrenceSummary/datastore.xml`) | 📋 | Today both are absolute |
-| Snapshot as a release asset instead of committed files | 💡 | Decide in [current.md](current.md) |
-| Vector tiles (PMTiles) for the indexes | 💡 | Only if the GeoJSON grows past a few MB; not needed at 16k points |
+| Deep links: one URL per feature (`#<gml:id>`) | 📋 | Hash keeps it static-host friendly |
+| Resolve `example.org` identifiers to the feature in the UI | 💡 | A 404 page that redirects `id/<type>/<n>` to the hash |
+| Download a filtered selection as GML (a `wfs:FeatureCollection`) or GeoJSON | 💡 | The writer handles single features already |
+| JSON-LD context for the JSON encoding | 💡 | Maps property names to ERML URIs |
+| GeoSciML Basic `GeologicUnit` hosts with their own ICS ages | 💡 | Would make host rocks first-class features |
 
 ## Quality
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Unit tests for `erml-gml.ts` against fixture GML | 📋 | Fixtures already exist in `tools/fixtures/` |
-| Playwright smoke test in CI | 💡 | A local script covered 18 checks during the port |
+| Playwright smoke test in CI | 📋 | A local walkthrough covers 10 checks and screenshots |
+| Unit tests for `dataset.ts` and `erml-gml.ts` | 📋 | Both run under Node type stripping |
 | Font licence notice for the Noto glyph PBFs (SIL OFL 1.1) | 📋 | Add `ui/public/fonts/OFL.txt` |
-| Remove the unused `er:OccurrenceSummary` layer, or document its use | 💡 | The UI no longer reads it |
+| CJK glyphs for map labels | 💡 | Only needed if feature names move beyond Latin script; the ICS strip is SVG text |
+| Lazy-load the occurrence file (4.9 MB, 210 KB gzipped) | 💡 | Fine for now |
 
 ## Status Legend
 

@@ -11,37 +11,35 @@
 
 ## 1. The standard is the interface
 
-The UI reads ERML 3.0 GML as GeoServer wrote it. The GeoJSON indexes that drive the map are derived
-from that GML by the export, never read from the GeoPackage. A property that is not in the published
-document does not exist for the UI.
+The JSON uses ERML element names and ERML structure, so it maps one to one onto ERML 3.0 GML. One
+class table (`ui/src/app/erml-schema.ts`) drives the GML writer, the dataset checks and the record
+view; there is no second model.
 
-**Test:** could another ERML 3.0 publisher's WFS output drive this UI? It should, after an export.
+**Test:** every feature validates against the ERML 3.0 XSDs (`tools/validate-gml.mjs`, in CI).
 
-## 2. Publisher and presenter are separate
+## 2. Join, don't copy
 
-GeoServer publishes; the website is static. The snapshot is the only thing that crosses from one to
-the other, and its contract is written down ([static-snapshot.md](../2-specification/static-snapshot.md)).
-This keeps the public site cheap, fast and safe: no Java, no database, no admin console online.
+Coded values are vocabulary URIs, not strings. Labels, definitions, hierarchy, ICS ages and colours
+come from the published vocabularies, packed into `vocabularies.json` from pinned upstream commits.
+The data's `title` must equal the vocabulary label (`tools/check-data.mjs`).
 
 ## 3. Honest data
 
-- Synthetic content is labelled `synthetic` wherever it appears.
-- Identifiers are minted under `http://example.org/erml3-test/id/`, never under GA's namespace.
-- A sample or partial snapshot says so in a banner.
-- Known GeoServer limitations are documented, not hidden ([known-issues.md](../5-technical/known-issues.md)).
+- Every feature is synthetic, and the site says so in a banner.
+- Identifiers are minted under `http://example.org/erml3-test/id/`.
+- Values from test bed vocabularies (no community vocabulary exists) are tagged `synthetic`.
+- Model gaps and workarounds are written down ([known-issues.md](../5-technical/known-issues.md)).
 
-## 4. One meaning for each symbol
+## 4. No server
 
-The GeoServer SLDs and the MapLibre symbology in `ui/src/app/config.ts` express the same rules: same
-classes, colours and sizes. A change to one is a change to both.
+The site is static files on GitHub Pages. Anything the UI needs is in `ui/public/`.
 
 ## 5. Reproducible output
 
-The export is deterministic: features sorted by `gml:id`, one GeoJSON feature per line, indented GML.
-A re-export after a mapping change produces a reviewable diff of exactly what changed in the published
-standard.
+`tools/generate-data.mjs` is seeded and deterministic, and CI fails if the committed data differs
+from what it writes. `tools/build_vocabularies.py` reads pinned commits, and CI checks it too.
 
 ## 6. Small and readable
 
-Standard-library Python, Angular without a component library, MapLibre without a style server. Someone
-evaluating ERML should be able to read the whole consumer in an afternoon.
+Standard-library Python, Node without dependencies for the tools, Angular without a component
+library, MapLibre without a style server.

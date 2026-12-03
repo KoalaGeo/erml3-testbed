@@ -1,93 +1,102 @@
-# ERML 3.0 RC Schema Summary
+# ERML 3.0 Class Map
 
-Extracted from `geoserver_data/www/schemas/erml-3.0/` (`earthresourceml.xsd` includes `mine.xsd` and
-`mineralOccurrence.xsd`). Cardinality is `[min..max]`. ✓ = published by this test bed (see the
-coverage doc for detail and sources).
+How the 35 classes in the class table (`ui/src/app/erml-schema.ts`) nest, generated from it. `→`
+is a nested object (by value), `⇢` a link to another feature by `gml:identifier`. `[min..max]` is the
+XSD cardinality. Scalar, term and quantity properties are left out; the per-class tables with fill
+counts are in `docs/2-specification/erml-3.0-coverage.md`.
 
-## mineralOccurrence.xsd
+The `er:OreMeasure` subclasses under `er:oreAmount` share `er:dimension` and `er:measureDetails`.
 
-### er:EarthResource (abstract) ← gsmlb:GeologicFeature
+```
+er:MineralOccurrence
+    gsmlb:occurrence [0..*] → gsmlb:MappedFeature
+    gsmlb:geologicHistory [0..*] → gsmlb:GeologicEvent
+        gsmlb:numericAge [0..1] → gsmlb:NumericAgeRange
+    er:composition [1..*] → er:EarthResourceMaterial
+        er:material [1..1] → gsmlb:RockMaterial
+    er:dimension [0..1] → er:EarthResourceDimension
+    er:linearOrientation [0..*] → gsmlb:GSML_LinearOrientation
+    er:planarOrientation [0..*] → gsmlb:GSML_PlanarOrientation
+    er:explorationHistory [0..*] → er:ExplorationActivity
+    er:parent [0..1] ⇢ er:MineralOccurrence
+    er:child [0..*] ⇢ er:MineralOccurrence
+    er:commodityDescription [1..*] → er:Commodity
+    er:geneticDescription [0..1] ⇢ er:MineralSystem
+    er:oreEstimate [0..*] → er:OreMeasureObservation
+        er:oreAmount [1..*] → er:Reserve | er:Resource | er:Endowment | er:TotalProduction | er:UNFCClassification
+            er:dimension [0..1] → er:EarthResourceDimension
+            er:measureDetails [1..*] → er:CommodityMeasure
+    er:resourceExtraction [0..*] ⇢ er:MiningActivity
+    er:classification [0..1] → er:MineralDepositModel
+    er:supergeneModification [0..*] → er:SupergeneProcess
+        er:material [0..*] → gsmlb:RockMaterial
 
-| Property | Card. | Type | ✓ |
-|----------|-------|------|---|
-| composition | 1..* | er:EarthResourceMaterial | ✓ synthetic |
-| dimension | 0..1 | er:EarthResourceDimension | |
-| expression | 0..* | swe:Category | ✓ |
-| form | 0..* | swe:Category | ✓ |
-| linearOrientation | 0..* | gsmlb:GSML_LinearOrientation | |
-| planarOrientation | 0..* | gsmlb:GSML_PlanarOrientation | |
-| shape | 0..* | swe:Category | ✓ |
-| sourceReference | 0..* | cit:CI_Citation | ✓ |
-| beginLifespanVersion / endLifespanVersion | 0..1 | | ✓ |
-| explorationHistory | 0..* | er:ExplorationActivity | ✓ synthetic |
-| parent | 0..1 | er:EarthResource (by reference) | ✓ |
-| child | 0..* | er:EarthResource | ✓ |
-| commodityDescription | 1..* | er:Commodity | ✓ |
+er:Mine
+    er:occurrence [0..*] → er:MiningFeatureOccurrence
+    er:mineName [1..*] → er:MineName
+    er:status [1..*] → er:MineStatus
+    er:relatedMine [0..*] ⇢ er:Mine
+    er:relatedActivity [0..*] ⇢ er:MiningActivity
+    er:relatedPlant [0..*] ⇢ er:ProcessingPlant
 
-Inherited from GeoSciML Basic: `gsmlb:occurrence` (MappedFeature ✓), `gsmlb:observationMethod` ✓, etc.
+er:MiningActivity
+    er:occurrence [0..*] → er:MiningFeatureOccurrence
+    er:producedWaste [0..*] → er:MiningWaste
+        er:occurrence [0..*] → er:MiningFeatureOccurrence
+        er:material [0..*] → gsmlb:RockMaterial
+        er:miningWasteAmount [0..1] → er:MiningWasteMeasure
+            er:dimension [0..1] → er:WasteDimension
+            er:measureDetails [1..*] → er:CommodityMeasure
+    er:producedMaterial [0..*] → er:Product
+        er:productMeasure [0..*] → er:ProductCommodityMeasure
+    er:rawMaterial [0..*] → er:MinedMaterial
+        er:material [1..1] → gsmlb:RockMaterial
+    er:associatedMine [1..1] ⇢ er:Mine
+    er:deposit [1..1] ⇢ er:MineralOccurrence
 
-### er:MineralOccurrence ← er:EarthResource
+er:ProcessingPlant
+    er:occurrence [0..*] → er:MiningFeatureOccurrence
+    er:processingPlantName [1..*] → er:ProcessingPlantName
+    er:relatedActivity [0..*] ⇢ er:ProcessingActivity
+    er:relatedMine [1..*] ⇢ er:Mine
 
-| Property | Card. | Type | ✓ |
-|----------|-------|------|---|
-| type | 1..1 | reference (mineral-occurrence-type) | ✓ |
-| geneticDescription | 0..1 | er:MineralSystem | |
-| oreEstimate | 0..* | er:OreMeasureObservation | ✓ |
-| resourceExtraction | 0..* | er:MiningActivity | ✓ |
-| classification | 0..1 | er:MineralDepositModel | ✓ |
-| supergeneModification | 0..* | er:SupergeneProcess | |
+er:ProcessingActivity
+    er:occurrence [0..*] → er:MiningFeatureOccurrence
+    er:producedWaste [0..*] → er:MiningWaste
+        er:occurrence [0..*] → er:MiningFeatureOccurrence
+        er:material [0..*] → gsmlb:RockMaterial
+        er:miningWasteAmount [0..1] → er:MiningWasteMeasure
+            er:dimension [0..1] → er:WasteDimension
+            er:measureDetails [1..*] → er:CommodityMeasure
+    er:producedMaterial [0..*] → er:Product
+        er:productMeasure [0..*] → er:ProductCommodityMeasure
+    er:associatedPlant [1..1] ⇢ er:ProcessingPlant
+    er:feedMaterial [0..*] → er:MinedMaterial
+        er:material [1..1] → gsmlb:RockMaterial
 
-### Other classes
+er:MineralSystem
+    er:resultantResource [0..*] ⇢ er:MineralOccurrence
+```
 
-| Class | Base | Properties |
-|-------|------|------------|
-| er:Commodity | gml:AbstractFeature | commodity 1, commodityImportance 0..1, commodityRank 0..1, endUsePotential 0..*, source 0..1 |
-| er:CommodityMeasure | AbstractMember | commodityAmount 0..1, cutOffGrade 0..1, grade 0..1 (swe:Quantity); commodityOfInterest 1 |
-| er:EarthResourceDimension | AbstractMember | area, depth, depthOfCover, length, width (0..1 GSML_QuantityRange) |
-| er:EarthResourceMaterial | AbstractMember | earthResourceMaterialRole 1, material 1 (gsmlb:EarthMaterial), proportion 0..1 (swe:QuantityRange) |
-| er:ExplorationActivity | gml:AbstractFeature | activityType 1, activityDuration 1 (TimePeriod), explorationResult 0..*, sourceReference 0..* |
-| er:MineralDepositModel | | mineralDepositType 0..* |
-| er:MineralSystem | gml:AbstractFeature | associationType 1 (swe:Category), resultantResource 0..* |
-| er:OreMeasure (abstract) | AbstractMember | ore 1 (swe:Quantity), dimension 0..1, proposedExtractionMethod 0..1, measureDetails 1..* (CommodityMeasure) |
-| er:Reserve | OreMeasure | category 1 (reserve-assessment-category) |
-| er:Resource | OreMeasure | category 1 (resource-assessment-category), includesReserves 0..1 |
-| er:Endowment | OreMeasure | includesReserves 0..1, includesResources 0..1 |
-| er:TotalProduction | OreMeasure | |
-| er:UNFCClassification | OreMeasure | category 1 |
-| er:OreMeasureObservation | gml:AbstractFeature | classificationMethod 1, date 0..1 (TimeInstant), oreAmount 1..* (OreMeasure), sourceReference 0..* |
-| er:ProductCommodityMeasure | AbstractMember | grade 1, sourceCommodity 1 |
-| er:SupergeneProcess | AbstractMember | type 1, material 0..*, depth 0..1 |
+## Abstract classes folded into the table
 
-## mine.xsd
+| Abstract class | Properties | Concrete classes |
+|----------------|------------|------------------|
+| `gsmlb:GeologicFeature` | `observationMethod`, `purpose`, `occurrence`, `geologicHistory` | MineralOccurrence (through `er:EarthResource`) |
+| `er:EarthResource` | `composition`, `dimension`, `expression`, `form`, orientations, `shape`, `sourceReference`, `explorationHistory`, `parent`, `child`, `commodityDescription` | MineralOccurrence |
+| `er:MiningFeature` | `occurrence`, `sourceReference` | Mine, MiningActivity, ProcessingPlant, ProcessingActivity, MiningWaste |
+| `er:ProductionActivity` | `activityDuration`, `oreProcessed`, `producedWaste`, `producedMaterial` | MiningActivity, ProcessingActivity |
+| `er:OreMeasure` | `ore`, `dimension`, `proposedExtractionMethod`, `measureDetails` | Reserve, Resource, Endowment, TotalProduction, UNFCClassification |
 
-### er:MiningFeature (abstract) ← gml:AbstractFeature
+## Using the class table in code
 
-| Property | Card. | Type |
-|----------|-------|------|
-| occurrence | 0..* | er:MiningFeatureOccurrence (✓ on Mine) |
-| sourceReference | 0..* | cit:CI_Citation (✓ on Mine) |
-| beginLifespanVersion / endLifespanVersion | 0..1 | (✓ on Mine) |
+```ts
+import { CLASSES, classOf } from './erml-schema';
 
-### Classes
+const def = classOf('er:Mine');                    // ClassDef
+for (const p of def.props) console.log(p.ns, p.key, p.kind, p.min, p.max, p.classes ?? p.targets ?? '');
+```
 
-| Class | Base | Properties | ✓ |
-|-------|------|------------|---|
-| er:Mine | MiningFeature | mineName 1..* (MineName), status 1..* (MineStatus), relatedMine 0..*, relatedActivity 0..* (MiningActivity), relatedPlant 0..* | ✓ (not relatedPlant) |
-| er:MineName | | isPreferred 1, mineName 1 | ✓ |
-| er:MineStatus | | startDate 1, endDate 0..1, status 1 (mine-status) | ✓ |
-| er:MiningFeatureOccurrence | gml:AbstractFeature | observationMethod 0..*, positionalAccuracy 0..1, resolutionRepresentativeFraction 0..1, specification 1, shape 1 | ✓ |
-| er:ProductionActivity (abstract) | MiningFeature | activityDuration 1, oreProcessed 0..1, producedWaste 0..*, producedMaterial 0..* (Product) | |
-| er:MiningActivity | ProductionActivity | miningType 0..*, rawMaterial 0..* (MinedMaterial), associatedMine 1, deposit 1 | ✓ |
-| er:ProcessingActivity | ProductionActivity | processingType 0..*, associatedPlant 1, feedMaterial 0..*, feedProduct 0..* | |
-| er:ProcessingPlant | MiningFeature | processingPlantName 1..*, status 1..*, relatedActivity 0..*, relatedMine 1..* | |
-| er:ProcessingPlantName / er:ProcessingPlantStatus | | as MineName / MineStatus | |
-| er:Product | gml:AbstractFeature | product 1, sourceReference 0..*, productMeasure 0..* (ProductCommodityMeasure), production 0..1, recovery 0..1 | ✓ |
-| er:MinedMaterial | AbstractMember | material 1, minedMaterialRole 1, proportion 0..1 | |
-| er:MiningWaste | MiningFeature | wasteType 1, material 0..*, environmentalImpact 0..*, storageType 0..*, miningWasteAmount 0..1 | ✓ synthetic |
-| er:MiningWasteMeasure | AbstractMember | miningWasteClassificationMethod 1, date, sourceReference, waste 1, dimension, measureDetails 1..*, amountEstimationMethod, compositionEstimationMethod, proposedExtractionMethod | |
-| er:WasteDimension | AbstractMember | area, volume, density | |
-
-## Imports
-
-GeoSciML Basic 4.1, SWE Common 2.0, GML 3.2.1, GML 3.3 extended encoding rules, ISO 19115-3 `cit`.
-These are fetched from `schemas.opengis.net` and `schemas.isotc211.org` when validating.
+Node 22.18+ imports it directly (`tools/check-data.mjs`). Modules that import other UI modules
+without an extension, such as `erml-gml.ts` or `dataset.ts`, need the resolve hook in
+`tools/ts-resolve.mjs` registered first (`tools/validate-gml.mjs`).

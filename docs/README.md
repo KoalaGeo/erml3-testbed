@@ -1,6 +1,12 @@
 # ERML 3.0 Test Bed Documentation
 
-> How EarthResourceML 3.0 is published, snapshotted and presented in this test bed.
+| | |
+|---|---|
+| **status** | current |
+| **updated** | 2026-12-03 |
+
+> How a fully attributed synthetic EarthResourceML 3.0 dataset, joined to the CGI vocabularies and
+> the ICS chart, is encoded, checked and presented by a static MapLibre site.
 
 ---
 
@@ -10,14 +16,14 @@
 |--------------|-------|
 | Understand why this exists | [1-vision/purpose.md](1-vision/purpose.md) |
 | See which parts of ERML 3.0 are populated | [2-specification/erml-3.0-coverage.md](2-specification/erml-3.0-coverage.md) |
-| Know what the export writes and the UI reads | [2-specification/static-snapshot.md](2-specification/static-snapshot.md) |
-| Know where the data comes from | [2-specification/data-sources.md](2-specification/data-sources.md) |
+| Read or write the JSON encoding | [2-specification/erml-json.md](2-specification/erml-json.md) |
+| Know which vocabularies are used and where they come from | [2-specification/vocabularies.md](2-specification/vocabularies.md) |
+| Know how the synthetic data is made | [2-specification/data-sources.md](2-specification/data-sources.md) |
 | See what the UI does | [3-features/README.md](3-features/README.md) |
-| Run GeoServer and the UI locally | [5-technical/local-development.md](5-technical/local-development.md) |
-| Change an App-Schema mapping | [5-technical/geoserver-app-schema.md](5-technical/geoserver-app-schema.md) |
-| Regenerate the published data | [5-technical/snapshot-export.md](5-technical/snapshot-export.md) |
+| Run the UI locally | [5-technical/local-development.md](5-technical/local-development.md) |
+| Change the model or the data | [5-technical/data-tools.md](5-technical/data-tools.md) |
 | Deploy to GitHub Pages | [5-technical/deployment.md](5-technical/deployment.md) |
-| Check a known GeoServer problem | [5-technical/known-issues.md](5-technical/known-issues.md) |
+| Check a known gap or limit | [5-technical/known-issues.md](5-technical/known-issues.md) |
 | See what is next | [4-roadmap/current.md](4-roadmap/current.md) |
 
 ---
@@ -25,12 +31,12 @@
 ## Project Status
 
 ```
-Publishing (GeoServer App-Schema)  ████████████████████  done for MineralOccurrence, Mine, MiningActivity
-Static snapshot export             ████████████████████  done; first full export from the GeoPackage pending
-MapLibre UI                        ████████████████░░░░  parity with the OpenLayers UI, more to show
-GitHub Pages deployment            ██████████████░░░░░░  workflow ready; Pages to be enabled
-Documentation                      ████████████████░░░░  this set
-Reproducible data build            ████░░░░░░░░░░░░░░░░  harvest and mapping generator not in the repo
+ERML 3.0 JSON encoding + class table   ████████████████████  35 classes, 167 properties
+Synthetic dataset                      ███████████████████░  152 of 167 properties filled
+Vocabularies (CGI, ICS, test bed)      ████████████████████  313 terms used from 34 schemes
+GML writer + XSD validation in CI      ████████████████████  770 documents valid
+Showcase UI                            ████████████████████  map, ICS strip, record, graph, model, vocabularies
+GitHub Pages deployment                ██████████████░░░░░░  workflow ready; Pages to be enabled
 ```
 
 ---
@@ -38,18 +44,19 @@ Reproducible data build            ████░░░░░░░░░░░
 ## Feature Map
 
 ```
-┌───────────────────────────── ERML 3.0 Test Bed ─────────────────────────────┐
-│                                                                             │
-│  PUBLISH (local)              SNAPSHOT (local)            PRESENT (Pages)   │
-│  ┌───────────────────┐       ┌───────────────────┐       ┌───────────────┐  │
-│  │ GeoPackage        │       │ export_static.py  │       │ MapLibre map  │  │
-│  │   ↓ App-Schema    │ WFS   │  per-feature GML  │ files │ Layers+legend │  │
-│  │ ERML 3.0 features │──────▶│  GeoJSON indexes  │──────▶│ Info panel    │  │
-│  │ WFS 2.0 / WMS     │ 2.0   │  manifest, XSDs   │       │ Search        │  │
-│  └───────────────────┘       └───────────────────┘       │ Parent/child  │  │
-│                                                          │ View GML      │  │
-│                                                          └───────────────┘  │
-└─────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────── ERML 3.0 Test Bed ────────────────────────────────────┐
+│                                                                                           │
+│  SOURCES (pinned)            BUILD (tools/, CI)              PRESENT (GitHub Pages)       │
+│  ┌──────────────────┐       ┌────────────────────────┐      ┌──────────────────────────┐  │
+│  │ CGI SKOS vocabs  │──────▶│ build_vocabularies.py  │      │ Map: 6 types, colour by, │  │
+│  │ ICS chart (TTL)  │──────▶│   vocabularies.json    │─────▶│   SKOS filters, links    │  │
+│  │ Test bed schemes │──────▶│                        │      │ ICS strip, 12 languages  │  │
+│  └──────────────────┘       │ generate-data.mjs      │      │ Overview, full record,   │  │
+│  ┌──────────────────┐       │   6 × GeoJSON (ERML)   │─────▶│   linked data, GML, JSON │  │
+│  │ erml-schema.ts   │──────▶│ check-data.mjs         │      │ ERML model explorer      │  │
+│  │  (class table)   │       │ validate-gml.mjs (XSD) │      │ Vocabulary browser       │  │
+│  └──────────────────┘       └────────────────────────┘      └──────────────────────────┘  │
+└───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -59,10 +66,10 @@ Reproducible data build            ████░░░░░░░░░░░
 | Section | Purpose | Key documents |
 |---------|---------|---------------|
 | [1-vision](1-vision/) | Why, for whom, principles | `purpose.md`, `principles.md` |
-| [2-specification](2-specification/) | What is published and the contracts | `erml-3.0-coverage.md`, `static-snapshot.md`, `data-sources.md` |
+| [2-specification](2-specification/) | The model, the encoding, the vocabularies, the data | `erml-3.0-coverage.md`, `erml-json.md`, `vocabularies.md`, `data-sources.md` |
 | [3-features](3-features/) | What the UI does | `README.md`, one file per feature |
 | [4-roadmap](4-roadmap/) | What is next | `current.md`, `backlog.md` |
-| [5-technical](5-technical/) | How it is built and run | `architecture.md`, `local-development.md`, `geoserver-app-schema.md`, `snapshot-export.md`, `deployment.md`, `known-issues.md` |
+| [5-technical](5-technical/) | How it is built and run | `architecture.md`, `local-development.md`, `data-tools.md`, `deployment.md`, `known-issues.md` |
 
 ---
 
@@ -70,14 +77,13 @@ Reproducible data build            ████░░░░░░░░░░░
 
 | Concept | Meaning here |
 |---------|--------------|
-| **ERML 3.0** | EarthResourceML 3.0 release candidate, the CGI-IUGS standard for mineral occurrences, mines and mining activity (namespace `http://xmlns.earthresourceml.org/EarthResource/3.0`, prefix `er`) |
-| **App-Schema** | GeoServer extension that maps relational tables to a complex GML application schema |
-| **Chained feature** | A nested type (Commodity, OreMeasureObservation, ...) mapped in its own `FeatureTypeMapping` and joined to its parent by `FEATURE_LINK` |
-| **Snapshot** | The static files in `ui/public/data`: GML per feature, GeoJSON indexes, manifest, schemas |
-| **Index** | The GeoJSON point files: one per type, properties derived from the GML, used to draw, click and search |
-| **Slug** | The last path segment of a vocabulary URI (`.../commodity-code/gold` → `gold`), used to classify symbols |
-| **Synthetic content** | Invented test data for ERML 3.0 properties GA cannot supply; tagged in the UI |
-| **Sample snapshot** | A snapshot built from `tools/fixtures` (`"sample": true`); lets the UI run without GeoServer |
+| **ERML 3.0** | EarthResourceML 3.0 release candidate, the CGI-IUGS standard for mineral occurrences, mines, mining and processing (namespace `http://xmlns.earthresourceml.org/EarthResource/3.0`, prefix `er`) |
+| **Class table** | `CLASSES` in `ui/src/app/erml-schema.ts`: every class and property in XSD order with its value kind. The checks, the GML writer, the record view and the model explorer all read it |
+| **ERML JSON** | GeoJSON features whose `properties` use ERML element names; one file per feature type in `ui/public/data/` |
+| **Term** | A reference to a SKOS concept by URI, with a label for readers (`{ "href", "title" }`) |
+| **ICS chart** | The International Chronostratigraphic Chart as SKOS, giving ages, colours and labels in 12 languages to every geologic event |
+| **Value chain** | Mineral system → occurrence → mine → mining activity → processing activity → plant, linked both ways by ERML association properties |
+| **Synthetic** | Everything in the dataset is invented; values from test bed vocabularies carry a `synthetic` tag in the UI |
 
 ---
 
@@ -85,10 +91,9 @@ Reproducible data build            ████░░░░░░░░░░░
 
 | Layer | Technology |
 |-------|------------|
-| Source data | GeoPackage (SQLite) harvested from the GA EarthResource WFS |
-| Publishing | GeoServer 3.0.2 WAR overlay (Maven), App-Schema, features templating, Jetty |
 | Standard | ERML 3.0 RC, GeoSciML Basic 4.1, SWE Common 2.0, GML 3.2, ISO 19115-3 citations |
-| Export | Python 3 standard library |
+| Vocabularies | CGI and ERML SKOS (geosciml.org), ICS chart (i-c-stratigraphy/chart, pinned commit), test bed schemes |
+| Data tools | Node 22.18+ (no dependencies), Python 3 standard library, xmllint |
 | UI | Angular 22 (standalone, zoneless, signals), TypeScript 6 |
 | Map | MapLibre GL JS 6, OpenStreetMap raster tiles, self-hosted Noto Sans glyphs |
 | Hosting | GitHub Pages via GitHub Actions |
@@ -98,9 +103,8 @@ Reproducible data build            ████░░░░░░░░░░░
 ## Getting Started
 
 ```bash
-cd ui && npm ci && npm start             # UI on :4200 with the committed snapshot
-python3 tools/test_export.py             # export tests, no GeoServer needed
+cd ui && npm ci && npm start             # UI on :4200 with the committed dataset
+node tools/check-data.mjs                # dataset checks
 ```
 
-Then read [5-technical/local-development.md](5-technical/local-development.md) to run GeoServer and
-publish a full snapshot.
+Then read [5-technical/local-development.md](5-technical/local-development.md).

@@ -1,80 +1,83 @@
 # ERML 3.0 Test Bed Project Guide
 
-> EarthResourceML 3.0 in practice: GeoServer App-Schema publishes it, a static MapLibre site reads it.
+> EarthResourceML 3.0 in practice: a fully attributed synthetic dataset, joined to the CGI
+> vocabularies and the ICS chart, presented by a static MapLibre site with no server.
 
 ## Project Overview
 
-A test bed for the EarthResourceML (ERML) 3.0 release candidate. Geoscience Australia's ERML 2.0
-EarthResource WFS is harvested into a GeoPackage, remapped to ERML 3.0 by GeoServer App-Schema, and
-published as a static snapshot that a MapLibre UI on GitHub Pages reads. The point is to show how
-the standard works in practice, so the UI consumes real ERML 3.0 GML, not a convenience model.
+A test bed and showcase for the EarthResourceML (ERML) 3.0 release candidate. Every feature type in
+the ERML value chain (mineral system → occurrence → mine → mining activity → processing activity →
+processing plant) is populated with invented but plausible data. Every coded value is a vocabulary
+URI: CGI and ERML SKOS terms, units of the International Chronostratigraphic Chart, or a small set
+of test bed schemes where no community vocabulary exists. The site reads the data straight from the
+repository, writes valid ERML 3.0 GML on demand, and shows how much a reader can do with the standard.
 
-- **Publisher:** GeoServer 3.0 App-Schema mapping a GeoPackage to ERML 3.0 (WFS 2.0, WMS)
-- **Snapshot:** `tools/export_static.py` turns WFS output into per-feature GML + GeoJSON indexes
-- **Presenter:** Angular 22 + MapLibre GL JS 6, deployed to GitHub Pages
-- **Data:** 13,330 mineral occurrences, 2,021 mines, 520 mining activities (GA, CC BY 4.0) plus
-  synthetic content where GA has nothing to map
+- **Encoding:** ERML JSON, GeoJSON whose properties use ERML element names (`ui/public/data/*.geojson`)
+- **Model:** one class table, `ui/src/app/erml-schema.ts`, drives the checks, the GML writer, the record view and the model explorer
+- **Vocabularies:** `ui/public/data/vocabularies.json`, built from pinned CGI and ICS sources
+- **Presenter:** Angular 22 + MapLibre GL JS 6 on GitHub Pages
+- **Data:** 449 mineral occurrences, 88 mines, 96 mining activities, 58 processing plants and
+  activities, 21 mineral systems; 35 classes and 152 of 167 properties filled; all synthetic
 
 ## Repository Structure
 
 ```
 erml3-testbed/
-├── geoserver/                    # Maven WAR overlay (GeoServer 3.0.2, App-Schema, features templating)
-├── geoserver_data/               # GeoServer data directory (run with tools/run_geoserver.sh)
-│   ├── app-schema-mappings/      # GeoPackage → ERML 3.0 mappings, one file per feature type + chained types
-│   ├── app-schema.properties     # ${erml.gpkg} and ${erml.schema.base} substitutions
-│   ├── styles/                   # SLDs; symbology mirrored in ui/src/app/config.ts
-│   ├── workspaces/er/            # ERML layers: MineralOccurrence, Mine, MiningActivity, Commodity, OccurrenceSummary
-│   ├── workspaces/gsmlb/         # GeoSciML Basic MappedFeature
-│   └── www/schemas/erml-3.0/     # ERML 3.0 RC XSDs (copied into every snapshot)
 ├── tools/
-│   ├── run_geoserver.sh          # Jetty + WAR + data dir (macOS JRE layout under runtime/)
-│   ├── export_static.py          # WFS 2.0 → ui/public/data (stdlib only)
-│   ├── mock_wfs.py               # serves tools/fixtures as a WFS for tests and the sample snapshot
-│   ├── test_export.py            # unittest suite for the export
-│   └── fixtures/                 # synthetic GeoServer-shaped GetFeature responses
+│   ├── generate-data.mjs           # seeded generator → ui/public/data/*.geojson
+│   ├── check-data.mjs              # dataset rules against the class table and vocabularies
+│   ├── validate-gml.mjs            # every feature → GML (UI writer) → xmllint against the XSDs
+│   ├── build_vocabularies.py       # CGI SKOS + ICS chart + test bed schemes → vocabularies.json
+│   ├── synthetic-vocabularies.json # the test bed schemes
+│   └── ts-resolve.mjs              # lets Node import the UI's .ts modules
 ├── ui/
 │   ├── src/app/
-│   │   ├── config.ts             # snapshot paths, layers, SLD-equivalent symbol classes
-│   │   ├── data.service.ts       # loads manifest + GeoJSON, fetches per-feature GML, search, children
-│   │   ├── erml-gml.ts           # ERML 3.0 GML → view models (models.ts)
-│   │   ├── map-style.ts          # MapLibre style built from config.ts
-│   │   ├── map-view.ts           # MapLibre map, click identify, highlights
-│   │   ├── state.service.ts      # signals shared by panels and map
-│   │   └── *-panel.ts            # layers, about, search, info panels
+│   │   ├── erml-schema.ts          # class table, feature types, file names, shared types
+│   │   ├── erml-gml.ts             # ERML JSON → ERML 3.0 GML (no DOM; also runs in Node)
+│   │   ├── vocab.ts                # labels by language, SKOS hierarchy, ICS units and chart rows
+│   │   ├── dataset.ts              # indexes: links both ways, term usage, coverage, summaries
+│   │   ├── erml-view.ts            # readers and formatters for values
+│   │   ├── data.service.ts         # loads the data with resource(); builds the Dataset
+│   │   ├── state.service.ts        # signals: panes, selection, filters, colour by, language
+│   │   ├── config.ts               # paths, layers, colour classes, languages
+│   │   ├── map-data.ts / map-style.ts / map-view.ts   # map GeoJSON, style and icons, component
+│   │   ├── overviews.ts, charts.ts # curated feature overviews, SVG charts
+│   │   ├── record-view.ts          # full record driven by the class table
+│   │   ├── relation-graph.ts       # value-chain graph
+│   │   ├── code-view.ts            # GML and JSON views
+│   │   ├── time-chart.ts           # ICS chart strip
+│   │   └── *-panel.ts, term-chip.ts
+│   ├── src/styles.scss             # shared styles (component style budget is 4 kB)
 │   └── public/
-│       ├── data/                 # THE SNAPSHOT (generated by tools/export_static.py; committed)
-│       └── fonts/                # Noto Sans Medium glyph PBFs for MapLibre labels
-├── docs/                         # numbered documentation folders (see below)
-├── .claude/skills/               # agent skills (see below)
-└── .github/workflows/pages.yml   # test, build, deploy to GitHub Pages
+│       ├── data/                   # THE DATASET (generated; committed)
+│       ├── schemas/erml-3.0/       # ERML 3.0 RC XSD
+│       └── fonts/                  # Noto Sans Medium glyph PBFs for map labels
+├── docs/                           # numbered documentation folders (see below)
+├── .claude/skills/                 # agent skills (see below)
+└── .github/workflows/pages.yml     # check, validate, build, deploy to GitHub Pages
 ```
 
-## Important: What Is Not in the Repository
+## Important: Generated Files
 
-**Read this before changing mappings or regenerating data.**
+| File | Made by | Rule |
+|------|---------|------|
+| `ui/public/data/*.geojson` | `tools/generate-data.mjs` | Never hand-edit; CI fails if it differs from a fresh run |
+| `ui/public/data/vocabularies.json` | `tools/build_vocabularies.py` | Never hand-edit; CI rebuilds it from the pinned sources |
+| `docs/2-specification/erml-3.0-coverage.md` tables | counted from the dataset | Update when the data changes |
 
-| Missing | Where it lives | Consequence |
-|---------|----------------|-------------|
-| The GeoPackage (`erml3.gpkg`) | A maintainer's machine; path hard-coded in `geoserver_data/app-schema.properties` and `workspaces/er/OccurrenceSummary/datastore.xml` | GeoServer cannot start without it. Point both at your copy. |
-| Harvest and synthetic-fill scripts | Not committed | The GeoPackage cannot be rebuilt from this repo. |
-| `tools/write_mappings.py` | Not committed, although every mapping file says "Generated by tools/write_mappings.py - edit there" | Until it is added, edit the XML in `app-schema-mappings/` directly and keep the header honest. |
-| `runtime/` (JRE + Jetty) | Downloaded locally, gitignored | `tools/run_geoserver.sh` expects `runtime/jre/Contents/Home` (macOS layout) and `runtime/geoserver/start.jar`. |
-
-1. Never invent GeoPackage tables or columns: the mapping files are the only record of the schema.
-2. `ui/public/data/` is generated. Change the export or the mappings, then re-export; never hand-edit it.
-3. The committed snapshot may be the **sample** (`"sample": true` in `manifest.json`): synthetic
-   fixture data, shown with a banner. A real export replaces it.
+1. Change the class table or the generator, then regenerate and commit the data with the change.
+2. Every term the generator uses must be in `vocabularies.json`; the generator stops otherwise.
+3. Never invent a CGI or ICS URI. If no scheme exists, add a test bed scheme under `example.org`.
 
 ## Documentation Structure
 
 | Folder | Purpose |
 |--------|---------|
 | `docs/1-vision/` | Why the test bed exists, who it is for, principles |
-| `docs/2-specification/` | ERML 3.0 coverage, the static snapshot contract, data sources and identifiers |
+| `docs/2-specification/` | ERML 3.0 coverage, the JSON encoding, vocabularies, data sources |
 | `docs/3-features/` | What the UI does, one file per feature, with status |
 | `docs/4-roadmap/` | Current focus and backlog |
-| `docs/5-technical/` | Architecture, local development, App-Schema, export, deployment, known issues |
+| `docs/5-technical/` | Architecture, local development, data tools, deployment, known issues |
 
 ## Documentation Maintenance
 
@@ -84,12 +87,13 @@ erml3-testbed/
 2. Update the status table in `docs/3-features/README.md`.
 3. Move the item out of `docs/4-roadmap/backlog.md` or tick it in `current.md`.
 
-### When changing what is published
+### When changing the model or the data
 
-1. Update `docs/2-specification/erml-3.0-coverage.md` if a class or property is added or removed.
-2. Update `docs/2-specification/static-snapshot.md` if a file, path or GeoJSON property changes,
-   and update `tools/test_export.py` in the same change.
-3. Note new GeoServer behaviour or workarounds in `docs/5-technical/known-issues.md`.
+1. Update `docs/2-specification/erml-3.0-coverage.md` if a class or property is added, removed,
+   filled or emptied.
+2. Update `docs/2-specification/erml-json.md` if a value kind or the file layout changes.
+3. Update `docs/2-specification/vocabularies.md` if a scheme or source is added.
+4. Note workarounds for gaps in the model in `docs/5-technical/known-issues.md`.
 
 ### When planning new work
 
@@ -111,11 +115,12 @@ erml3-testbed/
 
 | When... | Update... |
 |---------|-----------|
-| Adding or changing an ERML property in a mapping | `geoserver_data/app-schema-mappings/*.xml`, `erml-3.0-coverage.md`, then re-export |
-| Showing a new ERML property in the UI | `models.ts`, `erml-gml.ts`, `info-panel.ts`, `docs/3-features/feature-information.md` |
-| Changing a GeoJSON index property | `tools/export_static.py`, `tools/test_export.py`, `data.service.ts`, `static-snapshot.md`, re-export |
-| Changing symbology | the SLD in `geoserver_data/styles/` **and** `ui/src/app/config.ts` (keep them equivalent) |
-| Adding a map layer | `config.ts` (`OVERLAY_LAYERS`), the export's `LAYERS`, `map-style.ts` if a new shape |
+| Adding or changing an ERML property | `erml-schema.ts` (XSD order), `tools/generate-data.mjs`, regenerate, `erml-3.0-coverage.md` |
+| Adding a vocabulary scheme | `tools/build_vocabularies.py` or `tools/synthetic-vocabularies.json`, rebuild, `vocabularies.md` |
+| Showing a property in a curated overview | `erml-view.ts` (reader), `overviews.ts`, `docs/3-features/feature-information.md` |
+| Changing colours or map classes | `config.ts`, `map-data.ts` (legend), `map-style.ts` |
+| Adding a map layer | `config.ts` (`OVERLAYS`), `map-data.ts`, `map-style.ts` (`SOURCES`, `OVERLAY_LAYERS`) |
+| Adding a filter or shared UI state | `state.service.ts` (`Filters`, `visible`), `explore-panel.ts` |
 | Changing deployment | `.github/workflows/pages.yml`, `docs/5-technical/deployment.md` |
 | Bug fix or small change | Commit message only |
 
@@ -123,63 +128,55 @@ erml3-testbed/
 
 ### Angular UI (`ui/`)
 
-- Standalone components with inline templates and styles; no NgModules, no router.
-- Zoneless change detection: state lives in signals (`StateService`); use `computed` and `effect`.
-- Control flow blocks (`@if`, `@for`, `@switch`), `inject()` rather than constructor parameters.
+- Standalone components with inline templates; no NgModules, no router.
+- Zoneless change detection: state lives in signals (`StateService`); use `computed`, `effect`, `resource`.
+- Control flow blocks (`@if`, `@for`, `@switch`, `@let`), `inject()` rather than constructor parameters.
+- Shared CSS goes in `src/styles.scss`; component styles have a 4 kB budget.
 - Build every URL from the page `<base href>` (`DataService.url()`, `new URL(path, document.baseURI)`);
   the site is served from `/erml3-testbed/` on Pages.
-- Parse GML by namespace URI and local name with the helpers in `erml-gml.ts`; never by prefix.
-- Mark synthetic content in the UI with the `synthetic` tag.
+- Read the dataset through `Dataset` (`get`, `linked`, `summary`, `using`) rather than scanning files.
+- Show terms with `<app-term>`: it labels in the chosen language and tags test bed terms `synthetic`.
+- Generic views (record, model, GML) must stay driven by `CLASSES`; don't special-case properties there.
+- `erml-schema.ts` and `erml-gml.ts` must stay free of Angular and DOM imports (Node runs them).
 - Prettier settings are in `ui/.prettierrc` (100 columns, single quotes).
 
 ### MapLibre
 
-- The style is code (`map-style.ts`), generated from `config.ts`; no external style JSON, no API keys.
-- Symbol classes match vocabulary **slugs** (last URI segment), written by the export.
+- The style is code (`map-style.ts`), built from `config.ts`; no external style JSON, no API keys.
+- Colour is data-driven: `map-data.ts` writes a `colour` property per feature for the current
+  colour-by mode, so the style needs no per-mode expressions.
+- Query clicks with `queryRenderedFeatures`, then resolve the `id` property (the identifier) with
+  `Dataset.get`; rendered properties are flattened and not a reliable source.
 - Labels need glyphs: add PBF ranges to `ui/public/fonts/noto-sans-medium/` if a script is missing.
-- Query clicks with `queryRenderedFeatures`, then resolve the `id` property through `DataService.ref()`;
-  rendered feature properties are flattened and not a reliable source.
 
-### Python tools (`tools/`)
+### Data tools (`tools/`)
 
-- Standard library only, Python 3.10+. `xml.etree.ElementTree` with the `NS` map.
-- Register namespace prefixes from the source document so output keeps GeoServer's prefixes.
-- Every behaviour change to the export comes with a test in `tools/test_export.py`.
-
-### GeoServer configuration
-
-- Mapping files: chained types link through `FEATURE_LINK`; `isMultiple` on repeating properties;
-  `Expression.NIL` for absent values; `xsi:nil` + `nilReason` for mandatory-but-unknown properties.
-- Request WFS output with `srsName=EPSG:4283`: it gives lon/lat order and is the only form for which
-  BBOX filters work on these layers (see known issues).
+- Node 22.18+ with no dependencies (type stripping imports the UI's `.ts` modules); Python 3.10+
+  standard library only.
+- The generator is seeded and deterministic: the same code gives byte-identical files.
+- One feature (or concept) per line in the output, so diffs stay readable.
 
 ## Current Focus
 
-Static deployment: the UI now runs from a snapshot on GitHub Pages. Next is publishing the first full
-snapshot from the real GeoPackage, then the backlog in `docs/4-roadmap/backlog.md`.
+The no-server showcase is complete. Next: enable GitHub Pages, merge to `main`, and gather feedback;
+then the backlog in `docs/4-roadmap/backlog.md`.
 
 ## Commands
 
 ```bash
 # UI
 cd ui && npm ci                          # install
-cd ui && npm start                       # dev server on :4200 (serves ui/public/data)
+cd ui && npm start                       # dev server on :4200
 cd ui && npx ng build                    # production build
 cd ui && npx ng build --base-href /erml3-testbed/   # as GitHub Pages serves it
 
-# GeoServer
-mvn -f geoserver/pom.xml clean package   # build the WAR
-tools/run_geoserver.sh                   # http://127.0.0.1:8088/geoserver (PORT=... to change)
-
-# Snapshot
-python3 tools/export_static.py                     # full export → ui/public/data
-python3 tools/export_static.py --max-features 200  # partial (UI shows a banner)
-python3 tools/export_static.py --page-size 0       # one request per type, if paging misbehaves
-python3 tools/test_export.py                       # tests
-
-# Sample snapshot without GeoServer
-python3 tools/mock_wfs.py --port 8089 &
-python3 tools/export_static.py --wfs http://127.0.0.1:8089/geoserver/ows --sample
+# Data
+node tools/generate-data.mjs             # regenerate ui/public/data/*.geojson
+node tools/generate-data.mjs --check     # committed data equals a fresh run
+node tools/check-data.mjs                # dataset rules
+node tools/validate-gml.mjs              # XSD-validate every feature (needs xmllint, curl)
+python3 tools/build_vocabularies.py --cache .vocab-cache   # rebuild vocabularies.json
+python3 tools/build_vocabularies.py --check                # vocabularies equal a fresh build
 ```
 
 ## Skills
@@ -187,23 +184,21 @@ python3 tools/export_static.py --wfs http://127.0.0.1:8089/geoserver/ows --sampl
 | Skill | Use when |
 |-------|----------|
 | `erml-3` | Reasoning about ERML 3.0 classes, properties, vocabularies and GML encoding |
-| `geoserver-app-schema` | Adding or debugging mappings, testing WFS requests |
-| `static-snapshot` | Running or changing the export, the snapshot contract, publishing data |
-| `maplibre-map` | Adding layers, porting SLD symbology, labels, click behaviour |
-| `angular-ui` | Changing panels, state or the GML parser; showing new ERML properties |
+| `erml-data` | Changing the class table, the generator, the checks, GML validation or the vocabularies |
+| `maplibre-map` | Adding layers, colour modes, icons, labels, click behaviour |
+| `angular-ui` | Changing panels, overviews, charts, state or the dataset indexes |
 | `document-writer` | Writing or updating anything in `docs/` |
 
 ## Important Principles
 
-1. **The standard is the interface.** The UI reads ERML 3.0 GML as GeoServer wrote it. Indexes
-   are derived from that GML, never from the GeoPackage.
-2. **Publisher and presenter are separate.** GeoServer publishes; the site is static. Anything the
-   UI needs must be in the snapshot.
-3. **Honest data.** Synthetic content is labelled; identifiers stay under `example.org`; the sample
-   snapshot says it is a sample.
-4. **Symbology has one meaning.** The SLDs and `config.ts` express the same rules.
-5. **Reproducible output.** The export is deterministic (sorted, one feature per line, indented GML)
-   so a re-export diffs cleanly.
+1. **The standard is the interface.** The data uses ERML element names and structure, and every
+   feature writes to schema-valid ERML 3.0 GML. No convenience fields in the dataset.
+2. **Vocabularies, not strings.** Every coded value is a resolvable concept URI, and the UI gets
+   labels, hierarchy, ages and colours from the vocabulary, not from the data.
+3. **Honest data.** Everything is synthetic and says so; identifiers stay under `example.org`;
+   test bed vocabularies are marked.
+4. **No server.** Anything the UI needs is a static file in the repository.
+5. **Reproducible output.** Generator and vocabulary build are deterministic and checked in CI.
 
 ## Commit Conventions
 
@@ -212,23 +207,23 @@ Keep the subject under about 72 characters and explain the why in the body.
 
 ## Change Checklists
 
-### Showing a new ERML property
+### Adding or filling an ERML property
 
-1. Confirm it is in the GML (open a feature's *View ERML 3.0 GML*); if not, map it first.
-2. Add the field to the view model in `models.ts`.
-3. Parse it in `erml-gml.ts` with `path`/`all`/`ref`/`qty`.
-4. Render it in `info-panel.ts`; tag it `synthetic` if the source is synthetic.
-5. Update `docs/3-features/feature-information.md` and the coverage doc.
+1. Add it to its class in `CLASSES` (`erml-schema.ts`) in XSD order, with kind and cardinality.
+2. Produce it in `tools/generate-data.mjs`; terms through the vocabulary helpers.
+3. `node tools/generate-data.mjs && node tools/check-data.mjs && node tools/validate-gml.mjs`.
+4. Check it in the UI: Full record, GML and the ERML model panel show it with no UI change.
+5. Add it to a curated overview if it tells a story; update the coverage doc.
 
-### Changing a mapping
+### Adding a vocabulary scheme
 
-1. Edit `geoserver_data/app-schema-mappings/`; restart GeoServer.
-2. Check a GetFeature by `featureId` (see the `geoserver-app-schema` skill).
-3. Re-export, run the UI, and review the snapshot diff.
+1. CGI scheme: add its file to `build_vocabularies.py`. No community scheme: add it to
+   `tools/synthetic-vocabularies.json` and mark the property `synthetic` in the class table.
+2. `python3 tools/build_vocabularies.py --cache .vocab-cache`, then regenerate the data.
+3. Update `docs/2-specification/vocabularies.md`.
 
 ## Don't Forget
 
-- Re-export after mapping changes, and commit `ui/public/data` with the change that caused it.
-- Keep `tools/test_export.py` in step with `static-snapshot.md`.
-- Keep SLDs and `config.ts` symbology equivalent.
+- Regenerate and commit `ui/public/data` with the change that caused it.
+- Run the three checks (`check-data`, `generate-data --check`, `validate-gml`) before pushing.
 - Update the `updated` date in any doc you change.

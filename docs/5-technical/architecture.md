@@ -5,75 +5,57 @@
 | **status** | current |
 | **updated** | 2026-12-03 |
 
-> Three stages: a GeoPackage holds the data, GeoServer App-Schema publishes it as ERML 3.0, and a
-> static site presents a snapshot of what GeoServer published.
+> Static files in, a single-page app out. One class table describes ERML 3.0 for the generator's
+> checks, the GML writer and the record view.
 
 ---
 
 ## Overview
 
 ```
-                 maintainer's machine                              GitHub
-┌────────────────────────────────────────────────────┐   ┌───────────────────────────────┐
-│ GA ERML 2.0 WFS ──harvest──▶ erml3.gpkg            │   │                               │
-│   (+ synthetic fill)            │                  │   │  .github/workflows/pages.yml  │
-│                                 ▼                  │   │   test export → ng build      │
-│              GeoServer 3.0.2 App-Schema            │   │        │                      │
-│   app-schema-mappings/*.xml → er:/gsmlb: features  │   │        ▼                      │
-│              WFS 2.0 · WMS · :8088                 │   │  GitHub Pages                 │
-│                                 │                  │   │  /erml3-testbed/              │
-│                                 ▼                  │   │   index.html, main-*.js       │
-│           tools/export_static.py                   │   │   maplibre/ fonts/            │
-│   GetFeature (paged, EPSG:4283) → ui/public/data ──┼──▶│   data/  ◀── fetch() ── UI    │
-└────────────────────────────────────────────────────┘   └───────────────────────────────┘
-                 git commit + push
+ tools/ (Node, Python; run by hand and in CI)                 ui/ (Angular, in the browser)
+┌─────────────────────────────────────────┐                ┌────────────────────────────────────┐
+│ build_vocabularies.py ─▶ vocabularies.json ───────────────▶ Vocab (labels, SKOS, ICS)          │
+│   CGI SKOS @ pinned commit                │                │   │                                │
+│   ICS chart @ pinned commit               │                │   ▼                                │
+│   synthetic-vocabularies.json             │                │ Dataset (indexes: links, usage,    │
+│                                           │  ui/public/    │   coverage, summaries)             │
+│ generate-data.mjs ─▶ *.geojson (6 types) ─┼──── data/ ─────▶   │                                │
+│ check-data.mjs   (rules)                  │                │   ├─▶ map-data ─▶ MapLibre         │
+│ validate-gml.mjs (XSD via xmllint) ◀──┐   │                │   ├─▶ panels (explore, model, ...) │
+└───────────────────────────────────────┼───┘                │   └─▶ erml-gml ─▶ GML view          │
+                                        │                    └────────────────────────────────────┘
+          ui/src/app/erml-schema.ts ────┴── class table, shared by tools and UI ──┘
 ```
 
-## Stages
+## Modules
 
-| Stage | Component | Input | Output |
-|-------|-----------|-------|--------|
-| Store | `erml3.gpkg` (not in repo) | GA ERML 2.0 WFS harvest + synthetic rows | Relational tables |
-| Publish | GeoServer + `geoserver_data/` | GeoPackage | ERML 3.0 GML over WFS 2.0; WMS maps |
-| Snapshot | `tools/export_static.py` | WFS GetFeature responses | `ui/public/data/` (GML, GeoJSON, manifest, XSDs) |
-| Present | Angular + MapLibre (`ui/`) | `data/` over HTTP | Map, info, search |
-| Deploy | GitHub Actions | repo at `main` | Pages site |
+| Module | Responsibility |
+|--------|----------------|
+| `erml-schema.ts` | Class table (properties in XSD order, kinds, cardinality, links), feature types, file names, shared types. Type-only imports, so Node runs it directly |
+| `erml-gml.ts` | JSON → ERML 3.0 GML, generic over the class table. No DOM, so Node runs it in CI |
+| `vocab.ts` | Concept lookup, labels by language, broader/narrower, ICS units and chart rows |
+| `dataset.ts` | Indexes: by identifier, links both ways, term usage, coverage, per-feature summaries; `valueChain()`, `footprint()` |
+| `erml-view.ts` | Small readers and formatters (quantities, ranges, periods, statuses) |
+| `data.service.ts` | Loads the seven files with `resource()`, builds the `Dataset`, writes GML |
+| `state.service.ts` | Signals: panes, selection and history, filters, colour by, language, layers; `visible` set |
+| `map-data.ts`, `map-style.ts`, `map-view.ts` | GeoJSON and legend, style and icons, the map component |
+| `*-panel.ts`, `overviews.ts`, `charts.ts`, `record-view.ts`, `relation-graph.ts`, `code-view.ts`, `time-chart.ts`, `term-chip.ts` | UI components |
 
-## Why a Snapshot
+## Data flow in the browser
 
-The earlier UI called GeoServer directly (WMS for the map, WFS for identify, search and info). That
-needs a running Java server with the GeoPackage beside it. The snapshot keeps the part that matters,
-ERML 3.0 GML exactly as GeoServer wrote it, and moves everything else (rendering, hit testing,
-search) to the browser:
+1. `DataService` fetches the six GeoJSON files and `vocabularies.json` (about 6.5 MB, 0.4 MB gzipped).
+2. `Dataset` walks every feature once with the class table (about 60 ms) and builds the indexes.
+3. `StateService.visible` computes which features pass the filters; `map-data.ts` turns that into
+   GeoJSON per source, and `MapView` replaces only the sources whose data changed.
+4. Panels read the `Dataset` and the selection; the GML view calls `erml-gml.ts` on demand.
 
-| Was (GeoServer) | Now (static) |
-|-----------------|--------------|
-| WMS `GetMap` with SLD | MapLibre layers from GeoJSON, symbology ported from the SLDs |
-| WMS `GetLegendGraphic` | HTML legend from `config.ts` |
-| WFS `GetFeature` BBOX on click | `queryRenderedFeatures` → index → per-feature GML |
-| WFS `PropertyIsLike` search | Index search in memory |
-| WFS `GetFeature` by id for the info pane | `data/gml/<Type>/<id>.xml` |
-| `er:OccurrenceSummary` CQL for children | `parent` property in the index |
+## Conventions
 
-GeoServer remains the reference publisher, and the about pane explains how to run it.
-
-## UI Components
-
-```
-App (app.ts)
-├── LayersPanel / AboutPanel           left pane
-├── MapView                            MapLibre map
-├── InfoPanel / SearchPanel            right pane
-├── StateService                       signals: panes, layers, selection, search, family filter
-└── DataService                        resource(): manifest + GeoJSON → refs, byId, childrenOf
-                                       feature(ref): fetch GML → erml-gml.ts → FeatureInfo
-```
-
-- `config.ts` is the single source of layer, symbology and path settings.
-- `map-style.ts` turns `config.ts` into a MapLibre style; `map-view.ts` drives it from state.
-- `erml-gml.ts` is the only code that reads GML. It parses by namespace URI and local name.
-
-## Deployment Paths
-
-All URLs come from `document.baseURI`, so the same build works at `/` (dev server) and at
-`/erml3-testbed/` (Pages). See [deployment.md](deployment.md).
+| Topic | Rule |
+|-------|------|
+| URLs | Built from `document.baseURI`; never root-relative (Pages serves under `/erml3-testbed/`) |
+| State | Signals in `StateService`; `computed` and `effect`; zoneless |
+| Styles | Shared CSS in `src/styles.scss` (component styles have a 4 kB budget) |
+| Node tools | No dependencies; Node 22.18+ runs `.ts` modules by type stripping (`ui/package.json` has `"type": "module"`); `tools/ts-resolve.mjs` resolves extensionless imports |
+| Python tools | Standard library only |

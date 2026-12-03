@@ -1,58 +1,59 @@
-# Data Sources and Identifiers
+# Data Sources
 
 | | |
 |---|---|
 | **status** | current |
 | **updated** | 2026-12-03 |
 
-> Where the records come from, what is invented, and how features are identified.
+> The features are synthetic, made by `tools/generate-data.mjs`; the vocabulary terms are real.
+> This page says how the data is made and how to recognise it.
 
 ---
 
-## Sources
+## Summary
 
-| Source | Content | Licence |
-|--------|---------|---------|
-| Geoscience Australia EarthResource WFS (ERML 2.0) | Every mineral occurrence (13,330, including deposit zones), mine (2,021) and mining activity (520) | © Geoscience Australia, CC BY 4.0 |
-| GA `ama:ReservesAndResources` | Reserves and resources, remapped to `er:OreMeasureObservation` | © Geoscience Australia, CC BY 4.0 |
-| Synthetic fill | Rock composition, exploration history, mining type, product type, mining waste, processing plants | Invented test data |
+| Content | Source | Licence |
+|---------|--------|---------|
+| Features, names, places, figures, dates | `tools/generate-data.mjs` (seed 20261203) | invented for the test bed |
+| Vocabulary terms | CGI, EarthResourceML, ICS ([vocabularies.md](vocabularies.md)) | CC BY 4.0 |
+| Gap-filling terms | `tools/synthetic-vocabularies.json` | CC0 1.0 |
+| Basemap | OpenStreetMap tiles | ODbL, © OpenStreetMap contributors |
 
-The harvest and the synthetic fill produced the GeoPackage that GeoServer reads. Neither script is in
-this repository yet, so the GeoPackage cannot be rebuilt from it (see [CLAUDE.md](../../CLAUDE.md)).
+An earlier version of the test bed remapped Geoscience Australia's ERML 2.0 service through
+GeoServer; that stack is in the history at commit `ef92991`.
 
-### Synthetic content
+## How the generator works
 
-ERML 3.0 has properties GA's ERML 2.0 service does not carry. Some are mandatory (`er:composition` is
-1..*), so a schema-valid document needs a value. Synthetic values fill them so the model can be
-exercised end to end. The UI tags each synthetic section `synthetic`; treat those values as fiction.
+| Step | What it does |
+|------|--------------|
+| Profiles | 14 deposit profiles (orogenic gold, komatiite nickel, BIF iron, LCT pegmatite, porphyry Cu-Au, IOCG, CD Zn-Pb, Broken Hill type, VHMS, unconformity U, sedimentary Mn, lateritic bauxite, heavy mineral sands, coal measures), each with commodities, host and ore lithologies, alteration, mining and processing methods, form and shape |
+| Provinces | 21 boxes across Australia, each with a profile, structural strike, and host, ore and supergene ages, processes and environments |
+| Occurrences | Projects with child deposits, then standalone deposits, prospects and occurrences; ages are drawn inside the province's window and named with the finest ICS unit |
+| Estimates | JORC or NI 43-101 statements over several years, UNFC classifications for some, endowment and total production for mined deposits |
+| Mineral systems | One per province, linked both ways to its resources |
+| Mines and activities | Status histories, mining activities with mined material, products and waste with contained metal pointing back at the deposit's commodity |
+| Plants | For operating, care-and-maintenance and closed mines, sometimes shared with a nearby mine; processing activities with process flows, feed, products, recovery and tailings |
 
-Processing plants exist in the synthetic data but are not mapped to ERML yet (see
-[erml-3.0-coverage.md](erml-3.0-coverage.md)).
-
-### Test fixtures
-
-`tools/fixtures/*.xml` are hand-written, GeoServer-shaped GetFeature responses with invented names
-(Lefroy Test Project, Alpha Deposit, ...). They drive `tools/test_export.py` and the sample snapshot.
-They are neither GA data nor the synthetic fill.
-
----
+Every term goes through `term(href)`, which throws if the URI is not in `vocabularies.json`.
 
 ## Identifiers
 
-| Thing | Pattern | Example |
-|-------|---------|---------|
-| `gml:id` | `<type>.<local id>` | `mineraloccurrence.577352` |
-| `gml:identifier` | `http://example.org/erml3-test/id/<type>/<local id>` | `http://example.org/erml3-test/id/mineraloccurrence/577352` |
-| Nested types | dotted path from the owner | `commodity.577352.1.Au` (occurrence, rank, code) |
-| Snapshot file | `gml/<Type>/<gml:id>.xml` | `gml/MineralOccurrence/mineraloccurrence.577352.xml` |
+| Type | Pattern | Range |
+|------|---------|-------|
+| MineralOccurrence | `http://example.org/erml3-test/id/mineraloccurrence/<n>` | 100001– |
+| Mine | `.../mine/<n>` | 200001– |
+| MiningActivity | `.../miningactivity/<n>` | 300001– |
+| ProcessingPlant | `.../processingplant/<n>` | 400001– |
+| ProcessingActivity | `.../processingactivity/<n>` | 500001– |
+| MineralSystem | `.../mineralsystem/<n>` | 600001– |
 
-The `example.org` namespace is deliberate: these identifiers are never mistaken for GA's. The mappings
-build `gml:identifier` from the id by replacing dots with slashes (`strReplace(id, '[.]', '/', true)`).
+`gml:id`s are the lower-case class name and number (`mine.200001`); nested objects extend their
+owner's (`commodity.100005.1.gold`, `oremeasureobservation.100005.2025`).
 
-Commodity `gml:id`s sort by rank. The first-commodity SLD relies on this, because App-Schema chains
-commodities in id order (see [known-issues.md](../5-technical/known-issues.md)).
+## Regenerating
 
-Links between features are `xlink:href`s. `er:parent`, `er:child` and `er:resourceExtraction` carry
-the target's `gml:identifier`, and the UI resolves parent and child links through the snapshot index.
-`er:relatedMine`, `er:associatedMine` and `er:deposit` take their href from GeoPackage columns
-(`href`, `associated_mine_href`, `deposit_href`) and are shown as text only.
+```bash
+node tools/generate-data.mjs           # writes ui/public/data/*.geojson
+node tools/check-data.mjs              # must pass
+node tools/generate-data.mjs --check   # CI: fails if the committed files differ
+```
