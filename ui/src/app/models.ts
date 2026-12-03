@@ -1,4 +1,6 @@
-/** View models parsed from ERML 3.0 GML (WFS 2.0 GetFeature responses). */
+import type { TypeName } from './config';
+
+/** View models parsed from ERML 3.0 GML (WFS 2.0 GetFeature documents in the static snapshot). */
 
 export interface Ref {
   href?: string;
@@ -105,18 +107,45 @@ export interface MineInfo {
 
 export type FeatureInfo = MineralOccurrenceInfo | MineInfo;
 
-/** A lightweight hit for search results and multi-feature clicks. */
+/** A fully parsed feature, shown in the information pane. */
 export interface FeatureHit {
-  typeName: string;
+  typeName: TypeName;
   gmlId: string;
   name: string;
   lonLat?: [number, number];
   detail: FeatureInfo;
 }
 
-export interface ChildOccurrence {
+/**
+ * A feature as listed in the snapshot's GeoJSON index: enough to draw, search and list it.
+ * Opening it loads the full ERML 3.0 document (FeatureHit).
+ */
+export interface FeatureRef {
+  typeName: TypeName;
+  gmlId: string;
   identifier: string;
   name: string;
-  type?: Ref;
-  lonLat?: [number, number];
+  lonLat: [number, number];
+  /** er:MineralOccurrence: er:type slug, e.g. "deposit" */
+  type?: string;
+  /** er:MineralOccurrence: first commodity slug, e.g. "gold" */
+  commodity?: string;
+  /** er:MineralOccurrence: identifier of the er:parent occurrence */
+  parent?: string;
+  /** er:Mine: most recent er:MineStatus slug, e.g. "operating" */
+  status?: string;
+  /** er:Mine: other er:mineName values */
+  names?: string[];
+}
+
+/** manifest.json written by tools/export_static.py. */
+export interface Manifest {
+  title: string;
+  generated: string;
+  generator: string;
+  sample: boolean;
+  partial: boolean;
+  source: { wfs: string; srsName: string };
+  layers: Record<string, { geojson: string; count: number; gml?: string }>;
+  schema: string;
 }

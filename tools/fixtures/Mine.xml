@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC TEST FIXTURE - not Geoscience Australia data.
+     Shaped like a GeoServer App-Schema WFS 2.0 GetFeature response for er:Mine
+     (srsName=EPSG:4283, lon/lat). er:status is ordered newest first, as the build does. -->
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0" xmlns:swe="http://www.opengis.net/swe/2.0"
+    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:cit="http://standards.iso.org/iso/19115/-3/cit/1.0"
+    xmlns:gco="http://standards.iso.org/iso/19115/-3/gco/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    numberMatched="2" numberReturned="2" timeStamp="2026-12-01T00:00:00.000Z"
+    xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://localhost:8088/geoserver/schemas/wfs/2.0/wfs.xsd http://xmlns.earthresourceml.org/EarthResource/3.0 http://localhost:8088/geoserver/www/schemas/erml-3.0/earthresourceml.xsd">
+  <wfs:member>
+    <er:Mine gml:id="mine.9100001">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mine/9100001</gml:identifier>
+      <gml:name>Alpha Mine</gml:name>
+      <er:occurrence>
+        <er:MiningFeatureOccurrence gml:id="miningfeatureoccurrence.mine.9100001">
+          <er:observationMethod><swe:Category><swe:identifier>http://example.org/erml3-test/vocab/observation-method/gps</swe:identifier><swe:label>GPS</swe:label></swe:Category></er:observationMethod>
+          <er:positionalAccuracy><swe:Quantity><swe:uom code="m"/><swe:value>50</swe:value></swe:Quantity></er:positionalAccuracy>
+          <er:specification xlink:href="http://example.org/erml3-test/id/mine/9100001"/>
+          <er:shape><gml:Point gml:id="miningfeatureoccurrence.mine.9100001.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>121.7101 -31.2602</gml:pos></gml:Point></er:shape>
+        </er:MiningFeatureOccurrence>
+      </er:occurrence>
+      <er:sourceReference><cit:CI_Citation><cit:title><gco:CharacterString>Synthetic fixture mine register</gco:CharacterString></cit:title></cit:CI_Citation></er:sourceReference>
+      <er:mineName><er:MineName><er:isPreferred>true</er:isPreferred><er:mineName>Alpha Mine</er:mineName></er:MineName></er:mineName>
+      <er:mineName><er:MineName><er:isPreferred>false</er:isPreferred><er:mineName>Lefroy Alpha Pit</er:mineName></er:MineName></er:mineName>
+      <er:status>
+        <er:MineStatus>
+          <er:startDate><gml:TimeInstant gml:id="minestatus.9100001.1.start"><gml:timePosition>2015-07-01</gml:timePosition></gml:TimeInstant></er:startDate>
+          <er:status xlink:href="http://resource.geosciml.org/classifier/cgi/mine-status/operating" xlink:title="operating"/>
+        </er:MineStatus>
+      </er:status>
+      <er:status>
+        <er:MineStatus>
+          <er:startDate><gml:TimeInstant gml:id="minestatus.9100001.2.start"><gml:timePosition>2010-01-01</gml:timePosition></gml:TimeInstant></er:startDate>
+          <er:endDate><gml:TimeInstant gml:id="minestatus.9100001.2.end"><gml:timePosition>2015-06-30</gml:timePosition></gml:TimeInstant></er:endDate>
+          <er:status xlink:href="http://resource.geosciml.org/classifier/cgi/mine-status/feasibility" xlink:title="feasibility"/>
+        </er:MineStatus>
+      </er:status>
+      <er:relatedMine xlink:href="http://example.org/erml3-test/id/mine/9100002" xlink:title="Echo Historic Workings"/>
+      <er:relatedActivity>
+        <er:MiningActivity gml:id="miningactivity.9200001">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/miningactivity/9200001</gml:identifier>
+          <er:activityDuration><gml:TimePeriod gml:id="miningactivity.9200001.duration"><gml:beginPosition>2015-07-01</gml:beginPosition><gml:endPosition indeterminatePosition="now"/></gml:TimePeriod></er:activityDuration>
+          <er:oreProcessed><swe:Quantity><swe:uom code="t"/><swe:value>1450000</swe:value></swe:Quantity></er:oreProcessed>
+          <er:producedWaste>
+            <er:MiningWaste gml:id="miningwaste.9200001.1">
+              <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/miningwaste/9200001/1</gml:identifier>
+              <er:wasteType xlink:href="http://example.org/erml3-test/vocab/waste-type/tailings" xlink:title="tailings"/>
+              <er:environmentalImpact xlink:href="http://example.org/erml3-test/vocab/environmental-impact/low" xlink:title="low"/>
+              <er:storageType xlink:href="http://example.org/erml3-test/vocab/waste-storage/tailings-dam" xlink:title="tailings dam"/>
+            </er:MiningWaste>
+          </er:producedWaste>
+          <er:producedMaterial>
+            <er:Product gml:id="product.9200001.1">
+              <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/product/9200001/1</gml:identifier>
+              <er:product xlink:href="http://example.org/erml3-test/vocab/product/gold-dore" xlink:title="gold doré"/>
+              <er:productMeasure><er:ProductCommodityMeasure><er:grade><swe:Quantity><swe:uom code="g/t"/><swe:value>2.1</swe:value></swe:Quantity></er:grade><er:sourceCommodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/gold"/></er:ProductCommodityMeasure></er:productMeasure>
+              <er:production><swe:Quantity><swe:uom code="oz"/><swe:value>92000</swe:value></swe:Quantity></er:production>
+            </er:Product>
+          </er:producedMaterial>
+          <er:miningType xlink:href="http://example.org/erml3-test/vocab/mining-type/open-pit" xlink:title="open pit"/>
+          <er:associatedMine xlink:href="http://example.org/erml3-test/id/mine/9100001" xlink:title="Alpha Mine"/>
+          <er:deposit xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000002" xlink:title="Alpha Deposit"/>
+        </er:MiningActivity>
+      </er:relatedActivity>
+    </er:Mine>
+  </wfs:member>
+  <wfs:member>
+    <er:Mine gml:id="mine.9100002">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mine/9100002</gml:identifier>
+      <gml:name>Echo Historic Workings</gml:name>
+      <er:occurrence>
+        <er:MiningFeatureOccurrence gml:id="miningfeatureoccurrence.mine.9100002">
+          <er:specification xlink:href="http://example.org/erml3-test/id/mine/9100002"/>
+          <er:shape><gml:Point gml:id="miningfeatureoccurrence.mine.9100002.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>118.6300 -22.5100</gml:pos></gml:Point></er:shape>
+        </er:MiningFeatureOccurrence>
+      </er:occurrence>
+      <er:mineName><er:MineName><er:isPreferred>true</er:isPreferred><er:mineName>Echo Historic Workings</er:mineName></er:MineName></er:mineName>
+      <er:status>
+        <er:MineStatus>
+          <er:startDate xsi:nil="true" nilReason="unknown"/>
+          <er:status xlink:href="http://resource.geosciml.org/classifier/cgi/mine-status/historic" xlink:title="historic"/>
+        </er:MineStatus>
+      </er:status>
+      <er:relatedMine xlink:href="http://example.org/erml3-test/id/mine/9100001" xlink:title="Alpha Mine"/>
+    </er:Mine>
+  </wfs:member>
+</wfs:FeatureCollection>

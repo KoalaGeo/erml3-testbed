@@ -1,10 +1,13 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-
-import { MINERAL_OCCURRENCE_LAYER, WFS_URL } from './config';
+/**
+ * Parses ERML 3.0 GML into the view models in models.ts.
+ *
+ * Input is a WFS 2.0 wfs:FeatureCollection exactly as GeoServer App-Schema writes it; the static
+ * snapshot stores one such document per feature (tools/export_static.py). Parsing walks direct
+ * children by namespace and local name, so it follows the ERML 3.0 schema structure rather than
+ * any one encoder's formatting.
+ */
 import {
-  ActivityInfo, ChildOccurrence, CommodityInfo, CompositionInfo, ExplorationInfo, FeatureHit, FeatureInfo, GradeInfo,
+  ActivityInfo, CommodityInfo, CompositionInfo, ExplorationInfo, FeatureInfo, GradeInfo,
   MineInfo, MineralOccurrenceInfo, OreEstimateInfo, OreMeasureInfo, Qty, Ref,
 } from './models';
 
@@ -21,136 +24,26 @@ const NS = {
 } as const;
 type Prefix = keyof typeof NS;
 
-/**
- * Output CRS for every request. "EPSG:4283" gives lon/lat axis order in GeoServer's GML, and it is
- * also the only form for which BBOX filters on these App-Schema layers return correct results
- * (see docs/upstream-geotools-appschema-geopkg-bbox.md).
- */
-const SRS = 'EPSG:4283';
-
-/** Match the types rendered by the projects and deposits map style. */
-function mineralOccurrenceMapPredicate(): string {
-  const types = ['project', 'deposit'].map((type) =>
-    '<fes:PropertyIsEqualTo><fes:ValueReference>er:type/@xlink:href</fes:ValueReference>' +
-    `<fes:Literal>http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/${type}</fes:Literal>` +
-    '</fes:PropertyIsEqualTo>');
-  return `<fes:Or>${types.join('')}</fes:Or>`;
-}
-
-@Injectable({ providedIn: 'root' })
-export class WfsService {
-  private readonly http = inject(HttpClient);
-
-  /** Features of the given types within a lon/lat box (map click). */
-  async identify(typeNames: string[], bbox: [number, number, number, number], max = 10): Promise<FeatureHit[]> {
-    const [west, south, east, north] = bbox;
-    const results = await Promise.all(typeNames.map((t) => {
-      const spatial: Record<string, string> = t === MINERAL_OCCURRENCE_LAYER ? {
-        FILTER: `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}" ` +
-          `xmlns:er="${NS.er}" xmlns:gsmlb="${NS.gsmlb}" xmlns:xlink="${NS.xlink}"><fes:And>` +
-          `<fes:BBOX><fes:ValueReference>gsmlb:occurrence/gsmlb:MappedFeature/gsmlb:shape</fes:ValueReference><gml:Envelope srsName="${SRS}">` +
-          `<gml:lowerCorner>${west} ${south}</gml:lowerCorner><gml:upperCorner>${east} ${north}</gml:upperCorner>` +
-          '</gml:Envelope></fes:BBOX>' + mineralOccurrenceMapPredicate() + '</fes:And></fes:Filter>',
-      } : { BBOX: `${bbox.join(',')},${SRS}` };
-      return this.getFeatures(t, { ...spatial, count: String(max) });
-    }));
-    return results.flat();
+/** Every er:MineralOccurrence and er:Mine in a GetFeature response, parsed. */
+export function parseFeatureCollection(xml: string): FeatureInfo[] {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const parserError = doc.getElementsByTagName('parsererror')[0];
+  if (parserError) {
+    throw new Error(`Not well-formed XML: ${parserError.textContent?.trim() ?? ''}`);
   }
-
-  /** Case-insensitive name search ("contains"). Mines also match any of their er:mineName values. */
-  async search(text: string, typeNames: string[], max = 25): Promise<FeatureHit[]> {
-    const literal = `*${escapeLike(text.trim())}*`;
-    const like = (path: string) =>
-      `<fes:PropertyIsLike wildCard="*" singleChar="." escapeChar="!" matchCase="false">` +
-      `<fes:ValueReference>${path}</fes:ValueReference><fes:Literal>${escapeXml(literal)}</fes:Literal></fes:PropertyIsLike>`;
-    const results = await Promise.all(typeNames.map((t) => {
-      const cond = t === 'er:Mine'
-        ? `<fes:Or>${like('gml:name')}${like('er:mineName/er:MineName/er:mineName')}</fes:Or>`
-        : like('gml:name');
-      const filter = `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}" ` +
-        `xmlns:er="${NS.er}">${cond}</fes:Filter>`;
-      return this.getFeatures(t, { FILTER: filter, count: String(max), sortBy: 'gml:name' });
-    }));
-    return results.flat();
+  const exception = doc.getElementsByTagNameNS('http://www.opengis.net/ows/1.1', 'ExceptionText')[0];
+  if (exception) {
+    throw new Error(exception.textContent ?? 'WFS exception');
   }
-
-  /** Load a full occurrence by its published identifier. */
-  async findMineralOccurrence(identifier: string): Promise<FeatureHit | undefined> {
-    const filter = `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}">` +
-      '<fes:PropertyIsEqualTo><fes:ValueReference>gml:identifier</fes:ValueReference>' +
-      `<fes:Literal>${escapeXml(identifier)}</fes:Literal></fes:PropertyIsEqualTo></fes:Filter>`;
-    const [hit] = await this.getFeatures(MINERAL_OCCURRENCE_LAYER, { FILTER: filter, count: '1' });
-    return hit;
+  const features: FeatureInfo[] = [];
+  for (const member of children(doc.documentElement, 'wfs', 'member')) {
+    const el = member.firstElementChild;
+    if (!el) continue;
+    const detail = el.localName === 'MineralOccurrence' ? parseMineralOccurrence(el) :
+      el.localName === 'Mine' ? parseMine(el) : undefined;
+    if (detail) features.push(detail);
   }
-
-  private readonly childCache = new Map<string, Promise<ChildOccurrence[]>>();
-
-  findChildOccurrences(parentIdentifier: string): Promise<ChildOccurrence[]> {
-    const cached = this.childCache.get(parentIdentifier);
-    if (cached) return cached;
-
-    const params = new HttpParams({ fromObject: {
-      service: 'WFS', version: '2.0.0', request: 'GetFeature',
-      typeNames: 'er:OccurrenceSummary', srsName: 'EPSG:4326', outputFormat: 'application/json',
-      propertyName: 'identifier,name,type_label,type_uri,shape',
-      CQL_FILTER: `parent_href = '${parentIdentifier.replaceAll("'", "''")}'`,
-    } });
-    interface SummaryResponse {
-      features: {
-        properties: { identifier: string; name: string; type_label: string | null; type_uri: string | null };
-        geometry: { type: 'Point'; coordinates: [number, number] } | null;
-      }[];
-    }
-    const request = firstValueFrom(this.http.get<SummaryResponse>(WFS_URL, { params }))
-      .then(({ features }) => features.map(({ properties, geometry }) => ({
-        identifier: properties.identifier,
-        name: properties.name,
-        type: properties.type_label || properties.type_uri
-          ? { title: properties.type_label ?? undefined, href: properties.type_uri ?? undefined }
-          : undefined,
-        lonLat: geometry?.coordinates,
-      })).sort((a, b) => a.name.localeCompare(b.name)))
-      .catch((error) => {
-        if (this.childCache.get(parentIdentifier) === request) this.childCache.delete(parentIdentifier);
-        throw error;
-      });
-    this.childCache.set(parentIdentifier, request);
-    if (this.childCache.size > 32) {
-      const oldest = this.childCache.keys().next();
-      if (!oldest.done) this.childCache.delete(oldest.value);
-    }
-    return request;
-  }
-
-  /** WFS GetFeature URL for one feature (for "view GML" links). */
-  gmlUrl(typeName: string, gmlId: string): string {
-    const p = new HttpParams({ fromObject: {
-      service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: typeName, featureId: gmlId } });
-    return `${WFS_URL}?${p.toString()}`;
-  }
-
-  private async getFeatures(typeName: string, extra: Record<string, string>): Promise<FeatureHit[]> {
-    const params = new HttpParams({ fromObject: {
-      service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: typeName, srsName: SRS, ...extra } });
-    const xml = await firstValueFrom(this.http.get(WFS_URL, { params, responseType: 'text' }));
-    const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    const exception = doc.getElementsByTagNameNS('http://www.opengis.net/ows/1.1', 'ExceptionText')[0];
-    if (exception) {
-      throw new Error(exception.textContent ?? 'WFS exception');
-    }
-    const hits: FeatureHit[] = [];
-    for (const member of children(doc.documentElement, 'wfs', 'member')) {
-      const el = member.firstElementChild;
-      if (!el) continue;
-      const detail: FeatureInfo | undefined =
-        el.localName === 'MineralOccurrence' ? parseMineralOccurrence(el) :
-        el.localName === 'Mine' ? parseMine(el) : undefined;
-      if (detail) {
-        hits.push({ typeName, gmlId: detail.gmlId, name: detail.name, lonLat: detail.lonLat, detail });
-      }
-    }
-    return hits;
-  }
+  return features;
 }
 
 // ---------------------------------------------------------------- XML helpers
@@ -209,7 +102,7 @@ function categoryLabel(el: Element | undefined): string | undefined {
   return txt(path(c, 'swe:label')) ?? txt(path(c, 'swe:identifier'));
 }
 
-/** gml:pos of a point requested in EPSG:4283 (GeoServer writes lon lat for this srsName). */
+/** gml:pos of a point exported with srsName=EPSG:4283 (GeoServer writes lon lat for this srsName). */
 function lonLat(pointParent: Element | undefined): [number, number] | undefined {
   const pos = txt(path(pointParent, 'gml:Point', 'gml:pos'));
   if (!pos) return undefined;
@@ -346,12 +239,4 @@ function parseMine(mine: Element): MineInfo {
 
 function lastSegment(href?: string): string | undefined {
   return href?.split('/').filter(Boolean).pop();
-}
-
-function escapeLike(s: string): string {
-  return s.replace(/[!*.]/g, (c) => `!${c}`);
-}
-
-function escapeXml(s: string): string {
-  return s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]!));
 }

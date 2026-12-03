@@ -1,0 +1,38 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:gsmlb="http://www.opengis.net/gsml/4.1/GeoSciML-Basic" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="1" numberReturned="1" timeStamp="2026-12-01T00:00:00.000Z" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://xmlns.earthresourceml.org/EarthResource/3.0 ../../schemas/erml-3.0/earthresourceml.xsd">
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000004">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000004</gml:identifier>
+      <gml:name>Charlie Deposit</gml:name>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000004">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000004</gml:identifier>
+          <gsmlb:shape>
+            <gml:Point gml:id="mappedfeature.9000004.shape" srsName="EPSG:4283" srsDimension="2">
+              <gml:pos>121.8120 -31.2895</gml:pos>
+            </gml:Point>
+          </gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000004" />
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:parent xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000001" xlink:title="Lefroy Test Project" />
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000004.1.Ni">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000004/1/Ni</gml:identifier>
+          <gml:name>Nickel</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/nickel" xlink:title="Nickel" />
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000004.2.Co">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000004/2/Co</gml:identifier>
+          <gml:name>Cobalt</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/cobalt" xlink:title="Cobalt" />
+          <er:commodityRank>2</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/deposit" xlink:title="deposit" />
+    </er:MineralOccurrence>
+  </wfs:member>
+</wfs:FeatureCollection>

@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:cit="http://standards.iso.org/iso/19115/-3/cit/1.0" xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0" xmlns:gco="http://standards.iso.org/iso/19115/-3/gco/1.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:gsmlb="http://www.opengis.net/gsml/4.1/GeoSciML-Basic" xmlns:swe="http://www.opengis.net/swe/2.0" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="1" numberReturned="1" timeStamp="2026-12-01T00:00:00.000Z" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://xmlns.earthresourceml.org/EarthResource/3.0 ../../schemas/erml-3.0/earthresourceml.xsd">
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000001">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000001</gml:identifier>
+      <gml:name>Lefroy Test Project</gml:name>
+      <gsmlb:observationMethod>
+        <swe:Category>
+          <swe:identifier>http://example.org/erml3-test/vocab/observation-method/satellite-image</swe:identifier>
+          <swe:label>satellite image</swe:label>
+        </swe:Category>
+      </gsmlb:observationMethod>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000001">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000001</gml:identifier>
+          <gsmlb:observationMethod>
+            <swe:Category>
+              <swe:identifier>http://example.org/erml3-test/vocab/observation-method/satellite-image</swe:identifier>
+              <swe:label>satellite image</swe:label>
+            </swe:Category>
+          </gsmlb:observationMethod>
+          <gsmlb:positionalAccuracy>
+            <swe:Quantity>
+              <swe:uom code="m" />
+              <swe:value>999</swe:value>
+            </swe:Quantity>
+          </gsmlb:positionalAccuracy>
+          <gsmlb:shape>
+            <gml:Point gml:id="mappedfeature.9000001.shape" srsName="EPSG:4283" srsDimension="2">
+              <gml:pos>121.7451 -31.3243</gml:pos>
+            </gml:Point>
+          </gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000001" />
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:expression>
+        <swe:Category>
+          <swe:identifier>http://resource.geosciml.org/classifier/cgi/mineral-occurrence-expression/exposed</swe:identifier>
+          <swe:label>exposed</swe:label>
+        </swe:Category>
+      </er:expression>
+      <er:sourceReference>
+        <cit:CI_Citation>
+          <cit:title>
+            <gco:CharacterString>Synthetic fixture citation for the test bed</gco:CharacterString>
+          </cit:title>
+        </cit:CI_Citation>
+      </er:sourceReference>
+      <er:child xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000002" xlink:title="Alpha Deposit" />
+      <er:child xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000003" xlink:title="Bravo Deposit" />
+      <er:child xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000004" xlink:title="Charlie Deposit" />
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000001.1.Au">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000001/1/Au</gml:identifier>
+          <gml:name>Gold</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/gold" xlink:title="Gold" />
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000001.2.Ag">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000001/2/Ag</gml:identifier>
+          <gml:name>Silver</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/silver" xlink:title="Silver" />
+          <er:commodityRank>2</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/project" xlink:title="project" />
+    </er:MineralOccurrence>
+  </wfs:member>
+</wfs:FeatureCollection>

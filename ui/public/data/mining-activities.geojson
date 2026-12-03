@@ -1,0 +1,3 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","geometry":{"type":"Point","coordinates":[121.709,-31.2615]},"properties":{"id":"miningactivity.9200001","identifier":"http://example.org/erml3-test/id/miningactivity/9200001","name":"http://example.org/erml3-test/id/miningactivity/9200001","type":"open-pit"}}
+]}

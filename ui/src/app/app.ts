@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 
 import { AboutPanel } from './about-panel';
+import { DataService } from './data.service';
 import { InfoPanel } from './info-panel';
 import { LayersPanel } from './layers-panel';
 import { MapView } from './map-view';
@@ -15,4 +16,5 @@ import { StateService } from './state.service';
 })
 export class App {
   protected readonly state = inject(StateService);
+  protected readonly data = inject(DataService);
 }

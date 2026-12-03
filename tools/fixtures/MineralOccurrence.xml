@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC TEST FIXTURE - not Geoscience Australia data.
+     Shaped like a GeoServer App-Schema WFS 2.0 GetFeature response for er:MineralOccurrence
+     (srsName=EPSG:4283, lon/lat). Served by tools/mock_wfs.py; used by tools/test_export.py
+     and to build the sample snapshot. Names and identifiers are invented. -->
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2"
+    xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0" xmlns:gsmlb="http://www.opengis.net/gsml/4.1/GeoSciML-Basic"
+    xmlns:swe="http://www.opengis.net/swe/2.0" xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:cit="http://standards.iso.org/iso/19115/-3/cit/1.0" xmlns:gco="http://standards.iso.org/iso/19115/-3/gco/1.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    numberMatched="6" numberReturned="6" timeStamp="2026-12-01T00:00:00.000Z"
+    xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://localhost:8088/geoserver/schemas/wfs/2.0/wfs.xsd http://xmlns.earthresourceml.org/EarthResource/3.0 http://localhost:8088/geoserver/www/schemas/erml-3.0/earthresourceml.xsd">
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000001">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000001</gml:identifier>
+      <gml:name>Lefroy Test Project</gml:name>
+      <gsmlb:observationMethod><swe:Category><swe:identifier>http://example.org/erml3-test/vocab/observation-method/satellite-image</swe:identifier><swe:label>satellite image</swe:label></swe:Category></gsmlb:observationMethod>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000001">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000001</gml:identifier>
+          <gsmlb:observationMethod><swe:Category><swe:identifier>http://example.org/erml3-test/vocab/observation-method/satellite-image</swe:identifier><swe:label>satellite image</swe:label></swe:Category></gsmlb:observationMethod>
+          <gsmlb:positionalAccuracy><swe:Quantity><swe:uom code="m"/><swe:value>999</swe:value></swe:Quantity></gsmlb:positionalAccuracy>
+          <gsmlb:shape><gml:Point gml:id="mappedfeature.9000001.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>121.7451 -31.3243</gml:pos></gml:Point></gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000001"/>
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:expression><swe:Category><swe:identifier>http://resource.geosciml.org/classifier/cgi/mineral-occurrence-expression/exposed</swe:identifier><swe:label>exposed</swe:label></swe:Category></er:expression>
+      <er:sourceReference><cit:CI_Citation><cit:title><gco:CharacterString>Synthetic fixture citation for the test bed</gco:CharacterString></cit:title></cit:CI_Citation></er:sourceReference>
+      <er:child xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000002" xlink:title="Alpha Deposit"/>
+      <er:child xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000003" xlink:title="Bravo Deposit"/>
+      <er:child xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000004" xlink:title="Charlie Deposit"/>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000001.1.Au">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000001/1/Au</gml:identifier>
+          <gml:name>Gold</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/gold" xlink:title="Gold"/>
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000001.2.Ag">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000001/2/Ag</gml:identifier>
+          <gml:name>Silver</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/silver" xlink:title="Silver"/>
+          <er:commodityRank>2</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/project" xlink:title="project"/>
+    </er:MineralOccurrence>
+  </wfs:member>
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000002">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000002</gml:identifier>
+      <gml:name>Alpha Deposit</gml:name>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000002">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000002</gml:identifier>
+          <gsmlb:observationMethod><swe:Category><swe:identifier>http://example.org/erml3-test/vocab/observation-method/gps</swe:identifier><swe:label>GPS</swe:label></swe:Category></gsmlb:observationMethod>
+          <gsmlb:positionalAccuracy><swe:Quantity><swe:uom code="m"/><swe:value>50</swe:value></swe:Quantity></gsmlb:positionalAccuracy>
+          <gsmlb:shape><gml:Point gml:id="mappedfeature.9000002.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>121.7036 -31.2571</gml:pos></gml:Point></gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000002"/>
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:composition>
+        <er:EarthResourceMaterial>
+          <er:earthResourceMaterialRole xlink:href="http://resource.geosciml.org/classifier/cgi/earth-resource-material-role/host" xlink:title="host"/>
+          <er:material><gsmlb:RockMaterial><gsmlb:lithology xlink:href="http://resource.geosciml.org/classifier/cgi/lithology/basalt" xlink:title="basalt"/></gsmlb:RockMaterial></er:material>
+          <er:proportion><swe:QuantityRange><swe:uom code="%"/><swe:value>60 80</swe:value></swe:QuantityRange></er:proportion>
+        </er:EarthResourceMaterial>
+      </er:composition>
+      <er:expression><swe:Category><swe:identifier>http://resource.geosciml.org/classifier/cgi/mineral-occurrence-expression/concealed</swe:identifier><swe:label>concealed</swe:label></swe:Category></er:expression>
+      <er:form><swe:Category><swe:identifier>http://example.org/erml3-test/vocab/form/vein</swe:identifier><swe:label>vein</swe:label></swe:Category></er:form>
+      <er:sourceReference><cit:CI_Citation><cit:title><gco:CharacterString>Synthetic fixture resource statement, 2024</gco:CharacterString></cit:title></cit:CI_Citation></er:sourceReference>
+      <er:explorationHistory>
+        <er:ExplorationActivity gml:id="explorationactivity.9000002.1">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/explorationactivity/9000002/1</gml:identifier>
+          <er:activityType xlink:href="http://example.org/erml3-test/vocab/exploration-activity-type/drilling" xlink:title="drilling"/>
+          <er:activityDuration><gml:TimePeriod gml:id="explorationactivity.9000002.1.duration"><gml:beginPosition>1998-01-01</gml:beginPosition><gml:endPosition>2004-12-31</gml:endPosition></gml:TimePeriod></er:activityDuration>
+          <er:explorationResult xlink:href="http://example.org/erml3-test/vocab/exploration-result/resource-defined" xlink:title="resource defined"/>
+        </er:ExplorationActivity>
+      </er:explorationHistory>
+      <er:parent xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000001" xlink:title="Lefroy Test Project"/>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000002.1.Au">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000002/1/Au</gml:identifier>
+          <gml:name>Gold</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/gold" xlink:title="Gold"/>
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/deposit" xlink:title="deposit"/>
+      <er:oreEstimate>
+        <er:OreMeasureObservation gml:id="oremeasureobservation.9000002.2024">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/oremeasureobservation/9000002/2024</gml:identifier>
+          <er:classificationMethod xlink:href="http://resource.geosciml.org/classifier/cgi/classification-method-used/jorc" xlink:title="JORC"/>
+          <er:date><gml:TimeInstant gml:id="oremeasureobservation.9000002.2024.date"><gml:timePosition>2024-06-30</gml:timePosition></gml:TimeInstant></er:date>
+          <er:oreAmount>
+            <er:Reserve>
+              <er:ore><swe:Quantity><swe:uom code="Mt"/><swe:value>1.2</swe:value></swe:Quantity></er:ore>
+              <er:measureDetails><er:CommodityMeasure><er:commodityAmount><swe:Quantity><swe:uom code="koz"/><swe:value>85</swe:value></swe:Quantity></er:commodityAmount><er:grade><swe:Quantity><swe:uom code="g/t"/><swe:value>2.2</swe:value></swe:Quantity></er:grade><er:commodityOfInterest xlink:href="#commodity.9000002.1.Au"/></er:CommodityMeasure></er:measureDetails>
+              <er:category xlink:href="http://resource.geosciml.org/classifier/cgi/reserve-assessment-category/proved-ore-reserves" xlink:title="proved ore reserves"/>
+            </er:Reserve>
+          </er:oreAmount>
+          <er:oreAmount>
+            <er:Reserve>
+              <er:ore><swe:Quantity><swe:uom code="Mt"/><swe:value>2.6</swe:value></swe:Quantity></er:ore>
+              <er:measureDetails><er:CommodityMeasure><er:grade><swe:Quantity><swe:uom code="g/t"/><swe:value>1.9</swe:value></swe:Quantity></er:grade><er:commodityOfInterest xlink:href="#commodity.9000002.1.Au"/></er:CommodityMeasure></er:measureDetails>
+              <er:category xlink:href="http://resource.geosciml.org/classifier/cgi/reserve-assessment-category/probable-ore-reserves" xlink:title="probable ore reserves"/>
+            </er:Reserve>
+          </er:oreAmount>
+          <er:oreAmount>
+            <er:Resource>
+              <er:ore><swe:Quantity><swe:uom code="Mt"/><swe:value>4.1</swe:value></swe:Quantity></er:ore>
+              <er:measureDetails><er:CommodityMeasure><er:grade><swe:Quantity><swe:uom code="g/t"/><swe:value>2.4</swe:value></swe:Quantity></er:grade><er:commodityOfInterest xlink:href="#commodity.9000002.1.Au"/></er:CommodityMeasure></er:measureDetails>
+              <er:category xlink:href="http://resource.geosciml.org/classifier/cgi/resource-assessment-category/indicated-mineral-resource" xlink:title="indicated mineral resource"/>
+              <er:includesReserves>true</er:includesReserves>
+            </er:Resource>
+          </er:oreAmount>
+          <er:oreAmount>
+            <er:Resource>
+              <er:ore><swe:Quantity><swe:uom code="Mt"/><swe:value>3.3</swe:value></swe:Quantity></er:ore>
+              <er:measureDetails><er:CommodityMeasure><er:grade><swe:Quantity><swe:uom code="g/t"/><swe:value>1.7</swe:value></swe:Quantity></er:grade><er:commodityOfInterest xlink:href="#commodity.9000002.1.Au"/></er:CommodityMeasure></er:measureDetails>
+              <er:category xlink:href="http://resource.geosciml.org/classifier/cgi/resource-assessment-category/inferred-mineral-resource" xlink:title="inferred mineral resource"/>
+              <er:includesReserves>false</er:includesReserves>
+            </er:Resource>
+          </er:oreAmount>
+          <er:sourceReference><cit:CI_Citation><cit:title><gco:CharacterString>Synthetic fixture resource statement, 2024</gco:CharacterString></cit:title></cit:CI_Citation></er:sourceReference>
+        </er:OreMeasureObservation>
+      </er:oreEstimate>
+      <er:resourceExtraction xlink:href="http://example.org/erml3-test/id/miningactivity/9200001"/>
+      <er:classification><er:MineralDepositModel><er:mineralDepositType xlink:href="http://example.org/erml3-test/vocab/deposit-model/orogenic-gold" xlink:title="orogenic gold"/></er:MineralDepositModel></er:classification>
+    </er:MineralOccurrence>
+  </wfs:member>
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000003">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000003</gml:identifier>
+      <gml:name>Bravo Deposit</gml:name>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000003">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000003</gml:identifier>
+          <gsmlb:positionalAccuracy><swe:Quantity><swe:uom code="m"/><swe:value>100</swe:value></swe:Quantity></gsmlb:positionalAccuracy>
+          <gsmlb:shape><gml:Point gml:id="mappedfeature.9000003.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>121.7802 -31.3466</gml:pos></gml:Point></gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000003"/>
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:parent xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000001" xlink:title="Lefroy Test Project"/>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000003.1.Au">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000003/1/Au</gml:identifier>
+          <gml:name>Gold</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/gold" xlink:title="Gold"/>
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000003.2.Cu">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000003/2/Cu</gml:identifier>
+          <gml:name>Copper</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/copper" xlink:title="Copper"/>
+          <er:commodityRank>2</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/deposit" xlink:title="deposit"/>
+    </er:MineralOccurrence>
+  </wfs:member>
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000004">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000004</gml:identifier>
+      <gml:name>Charlie Deposit</gml:name>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000004">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000004</gml:identifier>
+          <gsmlb:shape><gml:Point gml:id="mappedfeature.9000004.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>121.8120 -31.2895</gml:pos></gml:Point></gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000004"/>
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:parent xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000001" xlink:title="Lefroy Test Project"/>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000004.1.Ni">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000004/1/Ni</gml:identifier>
+          <gml:name>Nickel</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/nickel" xlink:title="Nickel"/>
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000004.2.Co">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000004/2/Co</gml:identifier>
+          <gml:name>Cobalt</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/cobalt" xlink:title="Cobalt"/>
+          <er:commodityRank>2</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/deposit" xlink:title="deposit"/>
+    </er:MineralOccurrence>
+  </wfs:member>
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000005">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000005</gml:identifier>
+      <gml:name>Delta Occurrence</gml:name>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000005">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000005</gml:identifier>
+          <gsmlb:shape><gml:Point gml:id="mappedfeature.9000005.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>139.4950 -20.7300</gml:pos></gml:Point></gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000005"/>
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000005.1.Cu">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000005/1/Cu</gml:identifier>
+          <gml:name>Copper</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/copper" xlink:title="Copper"/>
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/occurrence" xlink:title="occurrence"/>
+    </er:MineralOccurrence>
+  </wfs:member>
+  <wfs:member>
+    <er:MineralOccurrence gml:id="mineraloccurrence.9000006">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mineraloccurrence/9000006</gml:identifier>
+      <gml:name>Echo Iron Deposit</gml:name>
+      <gsmlb:occurrence>
+        <gsmlb:MappedFeature gml:id="mappedfeature.9000006">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mappedfeature/9000006</gml:identifier>
+          <gsmlb:shape><gml:Point gml:id="mappedfeature.9000006.shape" srsName="EPSG:4283" srsDimension="2"><gml:pos>118.6100 -22.5200</gml:pos></gml:Point></gsmlb:shape>
+          <gsmlb:specification xlink:href="http://example.org/erml3-test/id/mineraloccurrence/9000006"/>
+        </gsmlb:MappedFeature>
+      </gsmlb:occurrence>
+      <er:commodityDescription>
+        <er:Commodity gml:id="commodity.9000006.1.Fe">
+          <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/commodity/9000006/1/Fe</gml:identifier>
+          <gml:name>Iron ore</gml:name>
+          <er:commodity xlink:href="http://resource.geosciml.org/classifier/cgi/commodity-code/iron-ore" xlink:title="Iron ore"/>
+          <er:commodityRank>1</er:commodityRank>
+        </er:Commodity>
+      </er:commodityDescription>
+      <er:type xlink:href="http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/deposit" xlink:title="deposit"/>
+    </er:MineralOccurrence>
+  </wfs:member>
+</wfs:FeatureCollection>

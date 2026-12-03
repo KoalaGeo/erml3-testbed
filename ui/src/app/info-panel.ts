@@ -1,9 +1,9 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 
-import { FeatureHit, MineInfo, MineralOccurrenceInfo, OreMeasureInfo, Qty, Ref } from './models';
+import { DataService } from './data.service';
+import { MineInfo, MineralOccurrenceInfo, OreMeasureInfo, Qty, Ref } from './models';
 import { StateService } from './state.service';
-import { WfsService } from './wfs.service';
 
 const ORE_CATEGORIES = [
   { code: 'PVR', label: 'Proved', slug: 'proved-ore-reserves' },
@@ -27,8 +27,8 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
       <button type="button" class="link" (click)="state.closeInfo()">Close</button>
     </div>
 
-    @if (state.identifyError(); as err) {
-      <p class="status error">{{ err }}</p>
+    @if (state.loadError(); as err) {
+      <p class="status error" role="status">{{ err }}</p>
     }
 
     @if (state.selected(); as hit) {
@@ -51,14 +51,12 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
             <dt>Parent</dt>
             <dd>
               @if (parent.href; as href) {
-                <button type="button" class="link parent-link" [disabled]="loadingParent()" (click)="openParent(href)">
+                <button type="button" class="link parent-link" [disabled]="state.loading()" (click)="state.openIdentifier(href)">
                   {{ t(parent) }}
                 </button>
               } @else {
                 {{ t(parent) }}
               }
-              @if (loadingParent()) { <span role="status"> Loading parent…</span> }
-              @if (parentError(); as error) { <div class="error" role="status">{{ error }}</div> }
             </dd>
           }
           @if (f.lonLat) { <dt>Location</dt><dd>{{ f.lonLat[1] | number: '1.4-4' }}, {{ f.lonLat[0] | number: '1.4-4' }}
@@ -66,23 +64,13 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
           @if (f.observationMethod) { <dt>Located by</dt><dd>{{ f.observationMethod }}</dd> }
         </dl>
 
-        @if (state.loadingChild()) { <p role="status">Loading child details…</p> }
-        @if (state.childError(); as error) { <p class="error" role="status">{{ error }}</p> }
         @if (state.childChoices().length) {
           <h4>Children at this location</h4>
           <ul class="picks">
-            @for (child of state.childChoices(); track child.identifier) {
-              <li><button type="button" (click)="state.openChild(child)">{{ child.name }}</button></li>
+            @for (child of state.childChoices(); track child.gmlId) {
+              <li><button type="button" (click)="state.open(child, { zoom: true })">{{ child.name }}</button></li>
             }
           </ul>
-        }
-        @if (childOccurrences.isLoading()) {
-          <p class="status" role="status">Loading child occurrences…</p>
-        } @else if (childOccurrences.error()) {
-          <p class="status error" role="status">
-            Could not load child occurrences.
-            <button type="button" class="link" (click)="childOccurrences.reload()">Retry</button>
-          </p>
         }
         @if (state.isolatedFamily(); as family) {
           @if (family.parent.gmlId !== hit.gmlId) {
@@ -92,7 +80,7 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
             </p>
           }
         }
-        @if (childOccurrences.hasValue() && childOccurrences.value().length) {
+        @if (state.childOccurrences().length) {
           <div class="children-heading">
             <h4>Children</h4>
             @if (!state.isolatedFamily() || state.isolatedFamily()?.parent?.gmlId === hit.gmlId) {
@@ -101,10 +89,10 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
             }
           </div>
           <ul class="picks">
-            @for (child of childOccurrences.value(); track child.identifier) {
-              <li><button type="button" (click)="state.openChild(child)">
+            @for (child of state.childOccurrences(); track child.gmlId) {
+              <li><button type="button" (click)="state.open(child, { zoom: true })">
                 @if (child.type) {
-                  <span class="kind">{{ t(child.type) }}</span>
+                  <span class="kind">{{ child.type }}</span>
                 }
                 {{ child.name }}
               </button></li>
@@ -238,21 +226,23 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
         }
       }
 
-      <p class="small"><a [href]="gmlUrl()" target="_blank" rel="noopener">View ERML 3.0 GML</a></p>
+      @if (gmlUrl(); as url) {
+        <p class="small"><a [href]="url" target="_blank" rel="noopener">View ERML 3.0 GML</a></p>
+      }
     } @else if (state.clickHits().length > 1) {
       <p class="status">{{ state.clickHits().length }} features at this location:</p>
       <ul class="picks">
-        @for (hit of state.clickHits(); track hit.typeName + hit.gmlId) {
-          <li><button type="button" (click)="state.select(hit)">
-            @if (hit.detail.kind === 'Mine') {
+        @for (hit of state.clickHits(); track hit.gmlId) {
+          <li><button type="button" (click)="state.open(hit, { keepHits: true })">
+            @if (hit.typeName === 'er:Mine') {
               <span class="kind mine">Mine</span>
-            } @else if (hit.detail.kind === 'MineralOccurrence' && hit.detail.type) {
-              <span class="kind">{{ t(hit.detail.type) }}</span>
+            } @else if (hit.type) {
+              <span class="kind">{{ hit.type }}</span>
             }
             {{ hit.name }}</button></li>
         }
       </ul>
-    } @else if (!state.identifyError()) {
+    } @else if (!state.loadError() && !state.loading()) {
       <p class="status">Nothing here. Click a mine or mineral occurrence on the map.</p>
     }
   `,
@@ -295,32 +285,7 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
 })
 export class InfoPanel {
   protected readonly state = inject(StateService);
-  private readonly wfs = inject(WfsService);
-  protected readonly loadingParent = signal(false);
-  private readonly parentFailure = signal<{ selection: ReturnType<StateService['selected']>; message: string } | null>(null);
-  protected readonly parentError = computed(() => {
-    const failure = this.parentFailure();
-    return failure && failure.selection === this.state.selected() ? failure.message : null;
-  });
-
-  protected async openParent(identifier: string): Promise<void> {
-    const selection = this.state.selected();
-    this.parentFailure.set(null);
-    this.loadingParent.set(true);
-    try {
-      const parent = await this.wfs.findMineralOccurrence(identifier);
-      if (this.state.selected() !== selection || this.state.rightPane() !== 'info') return;
-      if (parent) {
-        this.openOccurrence(parent);
-      } else {
-        this.parentFailure.set({ selection, message: 'Parent is unavailable in the local dataset.' });
-      }
-    } catch {
-      this.parentFailure.set({ selection, message: 'Could not load the parent. Try again.' });
-    } finally {
-      this.loadingParent.set(false);
-    }
-  }
+  private readonly data = inject(DataService);
 
   protected readonly mo = computed(() => {
     const d = this.state.selected()?.detail;
@@ -356,19 +321,13 @@ export class InfoPanel {
     });
   });
 
-  protected readonly childOccurrences = this.state.childOccurrences;
-
-  protected openOccurrence(hit: FeatureHit): void {
-    this.state.clickHits.set([]);
-    this.state.select(hit, true);
-  }
   protected readonly mine = computed(() => {
     const d = this.state.selected()?.detail;
     return d?.kind === 'Mine' ? (d as MineInfo) : null;
   });
   protected readonly gmlUrl = computed(() => {
     const hit = this.state.selected();
-    return hit ? this.wfs.gmlUrl(hit.typeName, hit.gmlId) : '';
+    return hit ? this.data.gmlUrl(hit.typeName, hit.gmlId) : undefined;
   });
 
   /** Display text for a vocabulary reference. */
