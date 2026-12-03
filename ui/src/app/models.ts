@@ -113,3 +113,10 @@ export interface FeatureHit {
   lonLat?: [number, number];
   detail: FeatureInfo;
 }
+
+export interface ChildOccurrence {
+  identifier: string;
+  name: string;
+  type?: Ref;
+  lonLat?: [number, number];
+}

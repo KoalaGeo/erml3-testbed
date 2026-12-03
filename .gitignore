@@ -1,0 +1,13 @@
+# local runtime (downloaded JRE + GeoServer) and Python env
+runtime/
+.venv/
+# GeoServer-generated state
+geoserver_data/logs/
+geoserver_data/gwc/
+geoserver_data/app-schema-cache/
+geoserver_data/temp/
+reference/schema-cache/
+
+
+.DS_Store
+.idea

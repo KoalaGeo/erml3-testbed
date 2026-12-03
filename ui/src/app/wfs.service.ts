@@ -2,9 +2,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
-import { WFS_URL } from './config';
+import { MINERAL_OCCURRENCE_LAYER, WFS_URL } from './config';
 import {
-  ActivityInfo, CommodityInfo, CompositionInfo, ExplorationInfo, FeatureHit, FeatureInfo, GradeInfo,
+  ActivityInfo, ChildOccurrence, CommodityInfo, CompositionInfo, ExplorationInfo, FeatureHit, FeatureInfo, GradeInfo,
   MineInfo, MineralOccurrenceInfo, OreEstimateInfo, OreMeasureInfo, Qty, Ref,
 } from './models';
 
@@ -28,14 +28,32 @@ type Prefix = keyof typeof NS;
  */
 const SRS = 'EPSG:4283';
 
+/** Match the types rendered by the projects and deposits map style. */
+function mineralOccurrenceMapPredicate(): string {
+  const types = ['project', 'deposit'].map((type) =>
+    '<fes:PropertyIsEqualTo><fes:ValueReference>er:type/@xlink:href</fes:ValueReference>' +
+    `<fes:Literal>http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/${type}</fes:Literal>` +
+    '</fes:PropertyIsEqualTo>');
+  return `<fes:Or>${types.join('')}</fes:Or>`;
+}
+
 @Injectable({ providedIn: 'root' })
 export class WfsService {
   private readonly http = inject(HttpClient);
 
   /** Features of the given types within a lon/lat box (map click). */
   async identify(typeNames: string[], bbox: [number, number, number, number], max = 10): Promise<FeatureHit[]> {
-    const results = await Promise.all(typeNames.map((t) =>
-      this.getFeatures(t, { BBOX: `${bbox.join(',')},${SRS}`, count: String(max) })));
+    const [west, south, east, north] = bbox;
+    const results = await Promise.all(typeNames.map((t) => {
+      const spatial: Record<string, string> = t === MINERAL_OCCURRENCE_LAYER ? {
+        FILTER: `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}" ` +
+          `xmlns:er="${NS.er}" xmlns:gsmlb="${NS.gsmlb}" xmlns:xlink="${NS.xlink}"><fes:And>` +
+          `<fes:BBOX><fes:ValueReference>gsmlb:occurrence/gsmlb:MappedFeature/gsmlb:shape</fes:ValueReference><gml:Envelope srsName="${SRS}">` +
+          `<gml:lowerCorner>${west} ${south}</gml:lowerCorner><gml:upperCorner>${east} ${north}</gml:upperCorner>` +
+          '</gml:Envelope></fes:BBOX>' + mineralOccurrenceMapPredicate() + '</fes:And></fes:Filter>',
+      } : { BBOX: `${bbox.join(',')},${SRS}` };
+      return this.getFeatures(t, { ...spatial, count: String(max) });
+    }));
     return results.flat();
   }
 
@@ -54,6 +72,54 @@ export class WfsService {
       return this.getFeatures(t, { FILTER: filter, count: String(max), sortBy: 'gml:name' });
     }));
     return results.flat();
+  }
+
+  /** Load a full occurrence by its published identifier. */
+  async findMineralOccurrence(identifier: string): Promise<FeatureHit | undefined> {
+    const filter = `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}">` +
+      '<fes:PropertyIsEqualTo><fes:ValueReference>gml:identifier</fes:ValueReference>' +
+      `<fes:Literal>${escapeXml(identifier)}</fes:Literal></fes:PropertyIsEqualTo></fes:Filter>`;
+    const [hit] = await this.getFeatures(MINERAL_OCCURRENCE_LAYER, { FILTER: filter, count: '1' });
+    return hit;
+  }
+
+  private readonly childCache = new Map<string, Promise<ChildOccurrence[]>>();
+
+  findChildOccurrences(parentIdentifier: string): Promise<ChildOccurrence[]> {
+    const cached = this.childCache.get(parentIdentifier);
+    if (cached) return cached;
+
+    const params = new HttpParams({ fromObject: {
+      service: 'WFS', version: '2.0.0', request: 'GetFeature',
+      typeNames: 'er:OccurrenceSummary', srsName: 'EPSG:4326', outputFormat: 'application/json',
+      propertyName: 'identifier,name,type_label,type_uri,shape',
+      CQL_FILTER: `parent_href = '${parentIdentifier.replaceAll("'", "''")}'`,
+    } });
+    interface SummaryResponse {
+      features: {
+        properties: { identifier: string; name: string; type_label: string | null; type_uri: string | null };
+        geometry: { type: 'Point'; coordinates: [number, number] } | null;
+      }[];
+    }
+    const request = firstValueFrom(this.http.get<SummaryResponse>(WFS_URL, { params }))
+      .then(({ features }) => features.map(({ properties, geometry }) => ({
+        identifier: properties.identifier,
+        name: properties.name,
+        type: properties.type_label || properties.type_uri
+          ? { title: properties.type_label ?? undefined, href: properties.type_uri ?? undefined }
+          : undefined,
+        lonLat: geometry?.coordinates,
+      })).sort((a, b) => a.name.localeCompare(b.name)))
+      .catch((error) => {
+        if (this.childCache.get(parentIdentifier) === request) this.childCache.delete(parentIdentifier);
+        throw error;
+      });
+    this.childCache.set(parentIdentifier, request);
+    if (this.childCache.size > 32) {
+      const oldest = this.childCache.keys().next();
+      if (!oldest.done) this.childCache.delete(oldest.value);
+    }
+    return request;
   }
 
   /** WFS GetFeature URL for one feature (for "view GML" links). */

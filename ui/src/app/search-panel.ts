@@ -30,11 +30,12 @@ import { WfsService } from './wfs.service';
           @for (hit of results; track hit.typeName + hit.gmlId) {
             <li>
               <button type="button" (click)="state.clickHits.set([]); state.select(hit, true)">
-                <span class="badge" [class.mine]="hit.typeName === 'er:Mine'">{{ label(hit.typeName) }}</span>
-                <span class="name">{{ hit.name }}</span>
-                @if (hit.detail.kind === 'MineralOccurrence' && hit.detail.type?.title) {
-                  <span class="sub">{{ hit.detail.type.title }}</span>
+                @if (hit.detail.kind === 'Mine') {
+                  <span class="badge mine">Mine</span>
+                } @else if (hit.detail.kind === 'MineralOccurrence' && hit.detail.type) {
+                  <span class="badge">{{ hit.detail.type.title || hit.detail.type.href?.split('/').pop() }}</span>
                 }
+                <span class="name">{{ hit.name }}</span>
               </button>
             </li>
           }
@@ -60,7 +61,6 @@ import { WfsService } from './wfs.service';
     .badge { font-size: 0.7rem; padding: 0.1rem 0.35rem; border-radius: 3px; background: var(--cgi-purple); color: #fff; white-space: nowrap; }
     .badge.mine { background: var(--cgi-indigo); }
     .name { font-size: 0.9rem; }
-    .sub { font-size: 0.75rem; color: var(--muted); margin-left: auto; white-space: nowrap; }
   `,
 })
 export class SearchPanel {

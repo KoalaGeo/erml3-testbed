@@ -1,9 +1,22 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 
-import { MineInfo, MineralOccurrenceInfo, Qty, Ref } from './models';
+import { FeatureHit, MineInfo, MineralOccurrenceInfo, OreMeasureInfo, Qty, Ref } from './models';
 import { StateService } from './state.service';
 import { WfsService } from './wfs.service';
+
+const ORE_CATEGORIES = [
+  { code: 'PVR', label: 'Proved', slug: 'proved-ore-reserves' },
+  { code: 'PBR', label: 'Probable', slug: 'probable-ore-reserves' },
+  { code: 'MRS', label: 'Measured', slug: 'measured-mineral-resource' },
+  { code: 'IDR', label: 'Indicated', slug: 'indicated-mineral-resource' },
+  { code: 'IFR', label: 'Inferred', slug: 'inferred-mineral-resource' },
+];
+
+function categorySlug(measure: OreMeasureInfo): string | undefined {
+  return measure.category?.href?.split('/').pop() ??
+    measure.category?.title?.trim().toLowerCase().replace(/\s+/g, '-');
+}
 
 @Component({
   selector: 'app-info-panel',
@@ -34,11 +47,70 @@ import { WfsService } from './wfs.service';
           @if (f.expression.length) { <dt>Expression</dt><dd>{{ f.expression.join(', ') }}</dd> }
           @if (f.form.length) { <dt>Form</dt><dd>{{ f.form.join(', ') }}</dd> }
           @if (f.shape.length) { <dt>Shape</dt><dd>{{ f.shape.join(', ') }}</dd> }
-          @if (f.parent) { <dt>Parent</dt><dd>{{ t(f.parent) }}</dd> }
+          @if (f.parent; as parent) {
+            <dt>Parent</dt>
+            <dd>
+              @if (parent.href; as href) {
+                <button type="button" class="link parent-link" [disabled]="loadingParent()" (click)="openParent(href)">
+                  {{ t(parent) }}
+                </button>
+              } @else {
+                {{ t(parent) }}
+              }
+              @if (loadingParent()) { <span role="status"> Loading parent…</span> }
+              @if (parentError(); as error) { <div class="error" role="status">{{ error }}</div> }
+            </dd>
+          }
           @if (f.lonLat) { <dt>Location</dt><dd>{{ f.lonLat[1] | number: '1.4-4' }}, {{ f.lonLat[0] | number: '1.4-4' }}
             @if (f.positionalAccuracy) { <span class="muted">(± {{ q(f.positionalAccuracy) }})</span> }</dd> }
           @if (f.observationMethod) { <dt>Located by</dt><dd>{{ f.observationMethod }}</dd> }
         </dl>
+
+        @if (state.loadingChild()) { <p role="status">Loading child details…</p> }
+        @if (state.childError(); as error) { <p class="error" role="status">{{ error }}</p> }
+        @if (state.childChoices().length) {
+          <h4>Children at this location</h4>
+          <ul class="picks">
+            @for (child of state.childChoices(); track child.identifier) {
+              <li><button type="button" (click)="state.openChild(child)">{{ child.name }}</button></li>
+            }
+          </ul>
+        }
+        @if (childOccurrences.isLoading()) {
+          <p class="status" role="status">Loading child occurrences…</p>
+        } @else if (childOccurrences.error()) {
+          <p class="status error" role="status">
+            Could not load child occurrences.
+            <button type="button" class="link" (click)="childOccurrences.reload()">Retry</button>
+          </p>
+        }
+        @if (state.isolatedFamily(); as family) {
+          @if (family.parent.gmlId !== hit.gmlId) {
+            <p class="status">
+              Map filtered to {{ family.parent.name }} and its children.
+              <button type="button" class="link parent-link" (click)="state.toggleChildrenOnly()">Show all map layers</button>
+            </p>
+          }
+        }
+        @if (childOccurrences.hasValue() && childOccurrences.value().length) {
+          <div class="children-heading">
+            <h4>Children</h4>
+            @if (!state.isolatedFamily() || state.isolatedFamily()?.parent?.gmlId === hit.gmlId) {
+              <button type="button" class="link parent-link" [attr.aria-pressed]="!!state.isolatedFamily()"
+                (click)="state.toggleChildrenOnly()">Toggle only these children</button>
+            }
+          </div>
+          <ul class="picks">
+            @for (child of childOccurrences.value(); track child.identifier) {
+              <li><button type="button" (click)="state.openChild(child)">
+                @if (child.type) {
+                  <span class="kind">{{ t(child.type) }}</span>
+                }
+                {{ child.name }}
+              </button></li>
+            }
+          </ul>
+        }
 
         <h4>Commodities</h4>
         <table>
@@ -50,22 +122,66 @@ import { WfsService } from './wfs.service';
 
         @if (f.estimates.length) {
           <h4>Ore estimates</h4>
-          @for (e of f.estimates; track $index) {
+          @for (entry of oreTables(); track $index) {
             <div class="estimate">
-              <div class="est-head">{{ e.date ?? 'undated' }} · {{ t(e.method) }}</div>
-              @if (e.source) { <div class="muted small">{{ e.source }}</div> }
-              <table>
-                <thead><tr><th>Category</th><th class="num">Ore</th><th>Grades</th></tr></thead>
-                <tbody>
-                  @for (m of e.measures; track $index) {
+              <div class="est-head">{{ entry.estimate.date ?? 'undated' }} · {{ t(entry.estimate.method) }}</div>
+              @if (entry.estimate.source) { <div class="muted small">{{ entry.estimate.source }}</div> }
+              <div class="ore-scroll">
+                <table class="ore-table" aria-label="Ore estimate by category">
+                  <thead><tr>
+                    <th scope="col">Measure</th>
+                    @for (column of entry.columns; track column.code) {
+                      <th scope="col" class="num"><abbr [title]="column.label" [attr.aria-label]="column.label">{{ column.code }}</abbr></th>
+                    }
+                  </tr></thead>
+                  <tbody>
                     <tr>
-                      <td>{{ t(m.category) }} <span class="muted small">({{ m.kind }})</span></td>
-                      <td class="num">{{ q(m.ore) }}</td>
-                      <td>@for (g of m.grades; track $index) { <div>{{ g.commodity }} {{ q(g.grade) }}@if (g.amount) { <span class="muted"> · {{ q(g.amount) }}</span> }</div> }</td>
+                      <th scope="row">Tonnage</th>
+                      @for (column of entry.columns; track column.code) {
+                        <td class="num">
+                          @for (measure of column.measures; track $index) { <div>{{ q(measure.ore) }}</div> }
+                          @empty { <span class="muted">–</span> }
+                        </td>
+                      }
                     </tr>
-                  }
-                </tbody>
-              </table>
+                    @for (row of entry.commodities; track row.name) {
+                      <tr>
+                        <th scope="row">{{ row.name }}</th>
+                        @for (cell of row.cells; track $index) {
+                          <td class="num">
+                            @for (grade of cell; track $index) {
+                              <div>
+                                @if (grade.grade) { {{ q(grade.grade) }} }
+                                @if (grade.amount) { <div class="muted small">{{ q(grade.amount) }}</div> }
+                                @if (!grade.grade && !grade.amount) { <span class="muted">–</span> }
+                              </div>
+                            } @empty { <span class="muted">–</span> }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (entry.other.length) {
+                <div class="muted small combined-label">Combined or other categories</div>
+                <table aria-label="Combined or other ore estimate categories">
+                  <thead><tr><th scope="col">Category</th><th scope="col" class="num">Tonnage</th><th scope="col">Grades</th></tr></thead>
+                  <tbody>
+                    @for (measure of entry.other; track $index) {
+                      <tr>
+                        <th scope="row">{{ t(measure.category) }}</th>
+                        <td class="num">{{ q(measure.ore) }}</td>
+                        <td>
+                          @for (grade of measure.grades; track $index) {
+                            <div>{{ grade.commodity }} {{ q(grade.grade) }} @if (grade.amount) { <span class="muted">· {{ q(grade.amount) }}</span> }</div>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
             </div>
           }
         }
@@ -128,8 +244,12 @@ import { WfsService } from './wfs.service';
       <ul class="picks">
         @for (hit of state.clickHits(); track hit.typeName + hit.gmlId) {
           <li><button type="button" (click)="state.select(hit)">
-            <span class="kind" [class.mine]="hit.typeName === 'er:Mine'">{{ hit.typeName === 'er:Mine' ? 'Mine' : 'Mineral occurrence' }}</span>
-            {{ hit.name }}@if (subtype(hit); as st) { <span class="muted small"> · {{ st }}</span> }</button></li>
+            @if (hit.detail.kind === 'Mine') {
+              <span class="kind mine">Mine</span>
+            } @else if (hit.detail.kind === 'MineralOccurrence' && hit.detail.type) {
+              <span class="kind">{{ t(hit.detail.type) }}</span>
+            }
+            {{ hit.name }}</button></li>
         }
       </ul>
     } @else if (!state.identifyError()) {
@@ -143,6 +263,9 @@ import { WfsService } from './wfs.service';
     h4 { margin: 1rem 0 0.35rem; font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
     .link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; font-size: 0.85rem; }
     .back { display: block; margin-bottom: 0.4rem; }
+    .parent-link { text-decoration: underline; }
+    .children-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin-top: 1rem; }
+    .children-heading h4 { margin: 0; }
     .kind { font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.35rem; border-radius: 3px; background: var(--cgi-purple); color: #fff; vertical-align: middle; }
     .kind.mine { background: var(--cgi-indigo); }
     .synthetic { font-size: 0.62rem; padding: 0.05rem 0.3rem; border-radius: 3px; background: #ece3fb; color: #5b3a99; text-transform: none; letter-spacing: 0; }
@@ -155,6 +278,10 @@ import { WfsService } from './wfs.service';
     th { font-weight: 600; color: var(--muted); }
     .num { text-align: right; white-space: nowrap; }
     .estimate { border: 1px solid var(--line); border-left: 3px solid var(--cgi-lavender); border-radius: 4px; padding: 0.45rem; margin: 0.4rem 0; font-size: 0.82rem; }
+    .ore-scroll { overflow-x: auto; }
+    .ore-table .num { min-width: 2.5rem; }
+    .ore-table abbr { cursor: help; }
+    .combined-label { margin-top: 0.5rem; }
     .est-head { font-weight: 600; }
     ul { padding-left: 1.1rem; margin: 0.2rem 0; font-size: 0.84rem; }
     .muted { color: var(--muted); }
@@ -169,11 +296,72 @@ import { WfsService } from './wfs.service';
 export class InfoPanel {
   protected readonly state = inject(StateService);
   private readonly wfs = inject(WfsService);
+  protected readonly loadingParent = signal(false);
+  private readonly parentFailure = signal<{ selection: ReturnType<StateService['selected']>; message: string } | null>(null);
+  protected readonly parentError = computed(() => {
+    const failure = this.parentFailure();
+    return failure && failure.selection === this.state.selected() ? failure.message : null;
+  });
+
+  protected async openParent(identifier: string): Promise<void> {
+    const selection = this.state.selected();
+    this.parentFailure.set(null);
+    this.loadingParent.set(true);
+    try {
+      const parent = await this.wfs.findMineralOccurrence(identifier);
+      if (this.state.selected() !== selection || this.state.rightPane() !== 'info') return;
+      if (parent) {
+        this.openOccurrence(parent);
+      } else {
+        this.parentFailure.set({ selection, message: 'Parent is unavailable in the local dataset.' });
+      }
+    } catch {
+      this.parentFailure.set({ selection, message: 'Could not load the parent. Try again.' });
+    } finally {
+      this.loadingParent.set(false);
+    }
+  }
 
   protected readonly mo = computed(() => {
     const d = this.state.selected()?.detail;
     return d?.kind === 'MineralOccurrence' ? (d as MineralOccurrenceInfo) : null;
   });
+  protected readonly oreTables = computed(() => {
+    const feature = this.mo();
+    if (!feature) return [];
+
+    const rank = new Map<string, number>(feature.commodities.map((commodity, index) => [commodity.label, index]));
+    const compare = (a: string, b: string) =>
+      (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || a.localeCompare(b);
+
+    return feature.estimates.map((estimate) => {
+      const columns = ORE_CATEGORIES.map((category) => ({
+        ...category,
+        measures: estimate.measures.filter((measure) => categorySlug(measure) === category.slug),
+      }));
+      const names = new Set(columns.flatMap((column) =>
+        column.measures.flatMap((measure) => measure.grades.map((grade) => grade.commodity))));
+      return {
+        estimate,
+        columns,
+        commodities: [...names].sort(compare).map((name) => ({
+          name,
+          cells: columns.map((column) => column.measures.flatMap((measure) =>
+            measure.grades.filter((grade) => grade.commodity === name))),
+        })),
+        other: estimate.measures
+          .filter((measure) => !ORE_CATEGORIES.some((category) => category.slug === categorySlug(measure)))
+          .map((measure) => ({ ...measure, grades: [...measure.grades].sort((a, b) => compare(a.commodity, b.commodity)) })),
+      };
+    });
+  });
+
+  protected readonly childOccurrences = this.state.childOccurrences;
+
+  protected openOccurrence(hit: FeatureHit): void {
+    this.state.clickHits.set([]);
+    this.state.select(hit, true);
+  }
   protected readonly mine = computed(() => {
     const d = this.state.selected()?.detail;
     return d?.kind === 'Mine' ? (d as MineInfo) : null;
@@ -182,12 +370,6 @@ export class InfoPanel {
     const hit = this.state.selected();
     return hit ? this.wfs.gmlUrl(hit.typeName, hit.gmlId) : '';
   });
-
-  /** Occurrence type (deposit, mineralized zone, ...) to tell same-named deposits and zones apart. */
-  protected subtype(hit: { detail: { kind: string } }): string | undefined {
-    const d = hit.detail as MineralOccurrenceInfo;
-    return d.kind === 'MineralOccurrence' ? d.type?.title : undefined;
-  }
 
   /** Display text for a vocabulary reference. */
   protected t(r?: Ref): string {

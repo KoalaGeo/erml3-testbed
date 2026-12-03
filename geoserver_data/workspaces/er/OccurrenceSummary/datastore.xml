@@ -1,0 +1,11 @@
+<dataStore>
+  <id>DataStoreInfoImpl-er-OccurrenceSummary</id>
+  <name>OccurrenceSummary</name>
+  <enabled>true</enabled>
+  <workspace><id>WorkspaceInfoImpl-er</id></workspace>
+  <connectionParameters>
+    <entry key="dbtype">geopkg</entry>
+    <entry key="database">/Users/michael/Developer/geoserver-erml-3/data/erml3.gpkg</entry>
+    <entry key="read_only">true</entry>
+  </connectionParameters>
+</dataStore>
