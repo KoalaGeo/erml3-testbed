@@ -65,6 +65,8 @@ export interface MineralOccurrenceInfo {
   form: string[];
   shape: string[];
   parent?: Ref;
+  /** identifiers of er:child occurrences */
+  children: string[];
   citations: string[];
   commodities: CommodityInfo[];
   estimates: OreEstimateInfo[];
@@ -114,9 +116,70 @@ export interface FeatureHit {
   detail: FeatureInfo;
 }
 
+/** The mine worked on an occurrence, from the ERML-Lite views (erl:MineralOccurrenceView.mine_uri -> erl:MineView). */
+export interface MineLink {
+  identifier: string;
+  name?: string;
+  status?: Ref;
+  /** end of the status period */
+  endDate?: string;
+  /** identifier and name of the occurrence the link comes from: itself, or an ancestor deposit/project */
+  via: string;
+  viaName?: string;
+}
+
 export interface ChildOccurrence {
   identifier: string;
   name: string;
   type?: Ref;
   lonLat?: [number, number];
+}
+
+/** One contribution to a server-side yearly total (amounts in tonnes). */
+export interface ResourceTotalPart {
+  occurrence: string;
+  identifier: string;
+  /** the occurrence it is grouped under (normally its deposit), when not itself */
+  group?: string;
+  category: string;
+  method: string;
+  date: string;
+  amountTonnes: number | null;
+  oreTonnes: number | null;
+  derived: boolean;
+}
+
+/** A yearly total for one series (kind, or kind + category); classification codes are summed. */
+export interface ResourceTotal {
+  year: number;
+  time: number;
+  date: string;
+  series: string;
+  label: string;
+  kind: string;
+  /** classification codes (JORC code, NI 43-101, ...) of the parts, most used first */
+  methods: { label: string; parts: number }[];
+  category?: string;
+  parts: number;
+  amount: { tonnes: number | null; parts: number };
+  ore: { tonnes: number | null; parts: number };
+  grade: { amountTonnes: number | null; oreTonnes: number | null; parts: number };
+  /** parts calculated as ore × grade / carried from an earlier year */
+  derived: number;
+  carried: number;
+  /** the largest contributions */
+  largest: ResourceTotalPart[];
+}
+
+/** Result of the erml:ResourceTotals WPS process. */
+export interface ResourceTotals {
+  /** occurrences matching the filter / with their descendants / reporting the commodity */
+  selected: number;
+  occurrences: number;
+  reporting: number;
+  commodity: string | null;
+  combine: boolean;
+  commodities: { label: string; occurrences: number }[];
+  units: { amount: string[]; ore: string[]; grade: string[] };
+  totals: ResourceTotal[];
 }

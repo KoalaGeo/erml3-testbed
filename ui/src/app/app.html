@@ -12,6 +12,8 @@
             (click)="state.toggleLeft('about')">About</button>
   </div>
   <div class="menu-right">
+    <button type="button" [class.active]="state.areaAnalysisOpen()" [attr.aria-pressed]="state.areaAnalysisOpen()"
+            (click)="state.areaAnalysisOpen.set(true)">Analyse Resources</button>
     <button type="button" [class.active]="state.rightPane() === 'search'" [attr.aria-pressed]="state.rightPane() === 'search'"
             (click)="state.toggleSearch()">Search</button>
   </div>
@@ -40,6 +42,10 @@
     </aside>
   }
 </main>
+
+@if (state.areaAnalysisOpen()) {
+  <app-area-analysis (closed)="state.areaAnalysisOpen.set(false)" />
+}
 
 <footer class="footer">
   <a class="powered" href="https://earthresourceml.org/" target="_blank" rel="noopener noreferrer"

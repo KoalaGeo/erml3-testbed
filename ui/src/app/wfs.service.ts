@@ -1,11 +1,13 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
-import { MINERAL_OCCURRENCE_LAYER, WFS_URL } from './config';
+import {
+  DEPOSIT_TYPES_CQL, MINERAL_OCCURRENCE_LAYER, MINERAL_OCCURRENCE_VIEW_LAYER, MINE_VIEW_LAYER, WFS_URL, WPS_URL,
+} from './config';
 import {
   ActivityInfo, ChildOccurrence, CommodityInfo, CompositionInfo, ExplorationInfo, FeatureHit, FeatureInfo, GradeInfo,
-  MineInfo, MineralOccurrenceInfo, OreEstimateInfo, OreMeasureInfo, Qty, Ref,
+  MineInfo, MineLink, MineralOccurrenceInfo, OreEstimateInfo, OreMeasureInfo, Qty, Ref, ResourceTotals,
 } from './models';
 
 const NS = {
@@ -41,10 +43,27 @@ function mineralOccurrenceMapPredicate(): string {
 export class WfsService {
   private readonly http = inject(HttpClient);
 
-  /** Features of the given types within a lon/lat box (map click). */
-  async identify(typeNames: string[], bbox: [number, number, number, number], max = 10): Promise<FeatureHit[]> {
+  /**
+   * Features of the given types within a lon/lat box (map click). With a layer filter (`mineCql`,
+   * `depositCql`), features are found through the ERML-Lite view with that filter, as drawn on the map,
+   * and then loaded in full as ERML 3.0 features.
+   */
+  async identify(typeNames: string[], bbox: [number, number, number, number],
+                 options: { mineCql?: string | null; depositCql?: string | null; max?: number } = {}): Promise<FeatureHit[]> {
+    const { mineCql, depositCql, max = 10 } = options;
     const [west, south, east, north] = bbox;
-    const results = await Promise.all(typeNames.map((t) => {
+    const box = `BBOX(shape, ${west}, ${south}, ${east}, ${north}, 'EPSG:4326')`;
+    const results = await Promise.all(typeNames.map(async (t) => {
+      const view = t === 'er:Mine' && mineCql ? { layer: MINE_VIEW_LAYER, cql: mineCql, load: (id: string) => this.findMine(id) }
+        : t === MINERAL_OCCURRENCE_LAYER && depositCql ? {
+          layer: MINERAL_OCCURRENCE_VIEW_LAYER, cql: `${DEPOSIT_TYPES_CQL} AND ${depositCql}`,
+          load: (id: string) => this.findMineralOccurrence(id),
+        } : null;
+      if (view) {
+        const ids = await this.viewIdentifiers(view.layer, `${box} AND (${view.cql})`, max);
+        const hits = await Promise.all(ids.map(view.load));
+        return hits.filter((h): h is FeatureHit => !!h);
+      }
       const spatial: Record<string, string> = t === MINERAL_OCCURRENCE_LAYER ? {
         FILTER: `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}" ` +
           `xmlns:er="${NS.er}" xmlns:gsmlb="${NS.gsmlb}" xmlns:xlink="${NS.xlink}"><fes:And>` +
@@ -55,6 +74,59 @@ export class WfsService {
       return this.getFeatures(t, { ...spatial, count: String(max) });
     }));
     return results.flat();
+  }
+
+  /** ERML 3.0 identifiers (specification_uri) of ERML-Lite view records matching an ECQL filter. */
+  private async viewIdentifiers(typeName: string, cql: string, max: number): Promise<string[]> {
+    const params = new HttpParams({ fromObject: {
+      service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: typeName,
+      outputFormat: 'application/json', propertyName: 'specification_uri', count: String(max), CQL_FILTER: cql,
+    } });
+    const { features } = await firstValueFrom(
+      this.http.get<{ features: { properties: { specification_uri: string } }[] }>(WFS_URL, { params }));
+    return features.map((f) => f.properties.specification_uri);
+  }
+
+  /** Commodity labels in an ERML-Lite view (optionally filtered), most frequent first, with feature counts. */
+  async commodityCounts(typeName: string, cql?: string): Promise<{ label: string; count: number }[]> {
+    const params = new HttpParams({ fromObject: {
+      service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: typeName,
+      outputFormat: 'application/json', propertyName: 'commodity', ...(cql ? { CQL_FILTER: cql } : {}),
+    } });
+    const { features } = await firstValueFrom(
+      this.http.get<{ features: { properties: { commodity: string | null } }[] }>(WFS_URL, { params }));
+    const counts = new Map<string, number>();
+    for (const { properties: { commodity } } of features) {
+      for (const label of new Set((commodity ?? '').split(', ').filter(Boolean))) {
+        counts.set(label, (counts.get(label) ?? 0) + 1);
+      }
+    }
+    return [...counts].map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }
+
+  /**
+   * Yearly resource / reserve totals from the server (WPS erml:ResourceTotals, Java): the occurrences
+   * matching an ECQL filter on erl:MineralOccurrenceView, with all their descendants.
+   */
+  async resourceTotals(request: { filter: string; commodity?: string; combine: boolean }, signal?: AbortSignal):
+      Promise<ResourceTotals> {
+    const literal = (name: string, value: string) =>
+      `<wps:Input><ows:Identifier>${name}</ows:Identifier><wps:Data><wps:LiteralData>${escapeXml(value)}</wps:LiteralData></wps:Data></wps:Input>`;
+    const body = '<wps:Execute service="WPS" version="1.0.0" xmlns:wps="http://www.opengis.net/wps/1.0.0" ' +
+      'xmlns:ows="http://www.opengis.net/ows/1.1"><ows:Identifier>erml:ResourceTotals</ows:Identifier><wps:DataInputs>' +
+      literal('filter', request.filter) +
+      (request.commodity ? literal('commodity', request.commodity) : '') +
+      literal('combine', String(request.combine)) + literal('maxParts', '12') +
+      '</wps:DataInputs><wps:ResponseForm><wps:RawDataOutput mimeType="application/json">' +
+      '<ows:Identifier>result</ows:Identifier></wps:RawDataOutput></wps:ResponseForm></wps:Execute>';
+    const call = this.http.post(WPS_URL, body, { responseType: 'text', headers: { 'Content-Type': 'application/xml' } });
+    const text = await firstValueFrom(signal ? call.pipe(takeUntil(fromEvent(signal, 'abort'))) : call);
+    if (text.trimStart().startsWith('<')) {
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      throw new Error(doc.getElementsByTagNameNS('*', 'ExceptionText')[0]?.textContent?.trim() || 'WPS request failed');
+    }
+    return JSON.parse(text) as ResourceTotals;
   }
 
   /** Case-insensitive name search ("contains"). Mines also match any of their er:mineName values. */
@@ -83,38 +155,131 @@ export class WfsService {
     return hit;
   }
 
+  /** Load a full mine by its published identifier. */
+  async findMine(identifier: string): Promise<FeatureHit | undefined> {
+    const filter = `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}">` +
+      '<fes:PropertyIsEqualTo><fes:ValueReference>gml:identifier</fes:ValueReference>' +
+      `<fes:Literal>${escapeXml(identifier)}</fes:Literal></fes:PropertyIsEqualTo></fes:Filter>`;
+    const [hit] = await this.getFeatures('er:Mine', { FILTER: filter, count: '1' });
+    return hit;
+  }
+
+  /**
+   * erl:MineralOccurrenceView records (EarthResourceML-Lite) for the given ERML occurrence identifiers,
+   * keyed by identifier. Unknown identifiers (e.g. GA features outside the harvest) are left out.
+   */
+  private async occurrenceViews(identifiers: string[], signal?: AbortSignal): Promise<Map<string, OccurrenceView>> {
+    const views = new Map<string, OccurrenceView>();
+    const unique = [...new Set(identifiers)];
+    const batches: Promise<void>[] = [];
+    for (let start = 0; start < unique.length; start += 40) {
+      const list = unique.slice(start, start + 40).map((id) => `'${id.replaceAll("'", "''")}'`).join(',');
+      const params = new HttpParams({ fromObject: {
+        service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: 'erl:MineralOccurrenceView',
+        srsName: 'EPSG:4326', outputFormat: 'application/json',
+        propertyName: 'name,mineralOccurrenceType,mineralOccurrenceType_uri,mineName,mine_uri,specification_uri,shape',
+        CQL_FILTER: `specification_uri IN (${list})`,
+      } });
+      const request = this.http.get<{ features: OccurrenceViewFeature[] }>(WFS_URL, { params });
+      batches.push(firstValueFrom(signal ? request.pipe(takeUntil(fromEvent(signal, 'abort'))) : request)
+        .then(({ features }) => {
+          for (const { properties: p, geometry } of features) {
+            views.set(p.specification_uri, {
+              identifier: p.specification_uri,
+              name: p.name,
+              type: p.mineralOccurrenceType || p.mineralOccurrenceType_uri
+                ? { title: p.mineralOccurrenceType ?? undefined, href: p.mineralOccurrenceType_uri ?? undefined }
+                : undefined,
+              mineName: p.mineName ?? undefined,
+              mineUri: p.mine_uri ?? undefined,
+              lonLat: geometry?.coordinates,
+            });
+          }
+        }));
+    }
+    await Promise.all(batches);
+    return views;
+  }
+
+  /**
+   * The mine worked on an occurrence and its status. ERML links them only by reference
+   * (resourceExtraction -> MiningActivity -> Mine), so this reads the ERML-Lite views:
+   * erl:MineralOccurrenceView.mine_uri, then erl:MineView. A zone has no mine of its own and
+   * takes its parent deposit's.
+   */
+  async mineLink(occurrence: MineralOccurrenceInfo): Promise<MineLink | null> {
+    if (!occurrence.identifier) return null;
+    const candidates = [occurrence.identifier, ...(occurrence.parent?.href ? [occurrence.parent.href] : [])];
+    const views = await this.occurrenceViews(candidates);
+    const via = candidates.map((id) => views.get(id)).find((view) => view?.mineUri);
+    if (!via?.mineUri) return null;
+    const params = new HttpParams({ fromObject: {
+      service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: MINE_VIEW_LAYER,
+      outputFormat: 'application/json', count: '1', propertyName: 'name,status,status_uri,endDate,specification_uri',
+      CQL_FILTER: `specification_uri = '${via.mineUri.replaceAll("'", "''")}'`,
+    } });
+    interface Response {
+      features: { properties: { name: string | null; status: string | null; status_uri: string | null; endDate: string | null } }[];
+    }
+    const { features } = await firstValueFrom(this.http.get<Response>(WFS_URL, { params }));
+    const mine = features[0]?.properties;
+    return {
+      identifier: via.mineUri,
+      name: mine?.name ?? via.mineName,
+      status: mine?.status || mine?.status_uri
+        ? { title: mine.status ?? undefined, href: mine.status_uri ?? undefined } : undefined,
+      endDate: mine?.endDate ?? undefined,
+      via: via.identifier,
+      viaName: via.name,
+    };
+  }
+
+  /**
+   * Collect the occurrence and all its descendants with their estimates, following the er:child
+   * links level by level and fetching each level's full features by gml:identifier.
+   */
+  async occurrenceTree(root: MineralOccurrenceInfo, signal: AbortSignal): Promise<MineralOccurrenceInfo[]> {
+    const occurrences = [root];
+    const seen = new Set([root.identifier ?? root.gmlId]);
+    let level = root.children.filter((id) => !seen.has(id));
+    while (level.length) {
+      signal.throwIfAborted();
+      level.forEach((id) => seen.add(id));
+      const batches: Promise<FeatureHit[]>[] = [];
+      for (let start = 0; start < level.length; start += 12) {
+        const predicates = level.slice(start, start + 12).map((identifier) =>
+          '<fes:PropertyIsEqualTo><fes:ValueReference>gml:identifier</fes:ValueReference>' +
+          `<fes:Literal>${escapeXml(identifier)}</fes:Literal></fes:PropertyIsEqualTo>`);
+        const filter = `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="${NS.gml}">` +
+          (predicates.length === 1 ? predicates[0] : `<fes:Or>${predicates.join('')}</fes:Or>`) + '</fes:Filter>';
+        batches.push(this.getFeatures(MINERAL_OCCURRENCE_LAYER, { FILTER: filter }, signal));
+      }
+      const next: string[] = [];
+      for (const { detail } of (await Promise.all(batches)).flat()) {
+        if (detail.kind !== 'MineralOccurrence') continue;
+        occurrences.push(detail);
+        next.push(...detail.children.filter((id) => !seen.has(id)));
+      }
+      level = [...new Set(next)];
+    }
+    return occurrences;
+  }
+
   private readonly childCache = new Map<string, Promise<ChildOccurrence[]>>();
 
-  findChildOccurrences(parentIdentifier: string): Promise<ChildOccurrence[]> {
-    const cached = this.childCache.get(parentIdentifier);
+  /** Name, type and location of an occurrence's er:child occurrences, from erl:MineralOccurrenceView. */
+  findChildOccurrences(parent: MineralOccurrenceInfo): Promise<ChildOccurrence[]> {
+    const key = parent.identifier ?? parent.gmlId;
+    const cached = this.childCache.get(key);
     if (cached) return cached;
-
-    const params = new HttpParams({ fromObject: {
-      service: 'WFS', version: '2.0.0', request: 'GetFeature',
-      typeNames: 'er:OccurrenceSummary', srsName: 'EPSG:4326', outputFormat: 'application/json',
-      propertyName: 'identifier,name,type_label,type_uri,shape',
-      CQL_FILTER: `parent_href = '${parentIdentifier.replaceAll("'", "''")}'`,
-    } });
-    interface SummaryResponse {
-      features: {
-        properties: { identifier: string; name: string; type_label: string | null; type_uri: string | null };
-        geometry: { type: 'Point'; coordinates: [number, number] } | null;
-      }[];
-    }
-    const request = firstValueFrom(this.http.get<SummaryResponse>(WFS_URL, { params }))
-      .then(({ features }) => features.map(({ properties, geometry }) => ({
-        identifier: properties.identifier,
-        name: properties.name,
-        type: properties.type_label || properties.type_uri
-          ? { title: properties.type_label ?? undefined, href: properties.type_uri ?? undefined }
-          : undefined,
-        lonLat: geometry?.coordinates,
-      })).sort((a, b) => a.name.localeCompare(b.name)))
+    const request = this.occurrenceViews(parent.children)
+      .then((views) => [...views.values()].map(({ identifier, name, type, lonLat }) => ({ identifier, name, type, lonLat }))
+        .sort((a, b) => a.name.localeCompare(b.name)))
       .catch((error) => {
-        if (this.childCache.get(parentIdentifier) === request) this.childCache.delete(parentIdentifier);
+        if (this.childCache.get(key) === request) this.childCache.delete(key);
         throw error;
       });
-    this.childCache.set(parentIdentifier, request);
+    this.childCache.set(key, request);
     if (this.childCache.size > 32) {
       const oldest = this.childCache.keys().next();
       if (!oldest.done) this.childCache.delete(oldest.value);
@@ -129,10 +294,11 @@ export class WfsService {
     return `${WFS_URL}?${p.toString()}`;
   }
 
-  private async getFeatures(typeName: string, extra: Record<string, string>): Promise<FeatureHit[]> {
+  private async getFeatures(typeName: string, extra: Record<string, string>, signal?: AbortSignal): Promise<FeatureHit[]> {
     const params = new HttpParams({ fromObject: {
       service: 'WFS', version: '2.0.0', request: 'GetFeature', typeNames: typeName, srsName: SRS, ...extra } });
-    const xml = await firstValueFrom(this.http.get(WFS_URL, { params, responseType: 'text' }));
+    const request = this.http.get(WFS_URL, { params, responseType: 'text' });
+    const xml = await firstValueFrom(signal ? request.pipe(takeUntil(fromEvent(signal, 'abort'))) : request);
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
     const exception = doc.getElementsByTagNameNS('http://www.opengis.net/ows/1.1', 'ExceptionText')[0];
     if (exception) {
@@ -154,6 +320,23 @@ export class WfsService {
 }
 
 // ---------------------------------------------------------------- XML helpers
+
+interface OccurrenceView {
+  identifier: string;
+  name: string;
+  type?: Ref;
+  mineName?: string;
+  mineUri?: string;
+  lonLat?: [number, number];
+}
+
+interface OccurrenceViewFeature {
+  properties: {
+    name: string; mineralOccurrenceType: string | null; mineralOccurrenceType_uri: string | null;
+    mineName: string | null; mine_uri: string | null; specification_uri: string;
+  };
+  geometry: { type: 'Point'; coordinates: [number, number] } | null;
+}
 
 function children(el: Element | null | undefined, p: Prefix, local: string): Element[] {
   if (!el) return [];
@@ -290,6 +473,8 @@ function parseMineralOccurrence(mo: Element): MineralOccurrenceInfo {
     form: children(mo, 'er', 'form').map(categoryLabel).filter((x): x is string => !!x),
     shape: children(mo, 'er', 'shape').map(categoryLabel).filter((x): x is string => !!x),
     parent: ref(path(mo, 'er:parent')),
+    children: children(mo, 'er', 'child')
+      .map((c) => c.getAttributeNS(NS.xlink, 'href') ?? '').filter((x) => !!x),
     citations: all(mo, 'er:sourceReference', 'cit:CI_Citation', 'cit:title', 'gco:CharacterString')
       .map(txt).filter((x): x is string => !!x),
     commodities,

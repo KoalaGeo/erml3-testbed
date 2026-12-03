@@ -6,7 +6,7 @@
      check rejects it ("attribute ... not found in the layer"). -->
 <StyledLayerDescriptor version="1.0.0"
     xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc"
-    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gml="http://www.opengis.net/gml"
+    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gml="http://www.opengis.net/gml/3.2"
     xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0"
     xmlns:gsmlb="http://www.opengis.net/gsml/4.1/GeoSciML-Basic">
   <NamedLayer>
@@ -139,6 +139,32 @@
             <Fill><CssParameter name="fill">#6B6B6B</CssParameter></Fill>
             <Stroke><CssParameter name="stroke">#1E1E1E</CssParameter><CssParameter name="stroke-width">0.8</CssParameter></Stroke>
           </Mark><Size>8</Size></Graphic></PointSymbolizer>
+        </Rule>
+      </FeatureTypeStyle>
+      <FeatureTypeStyle>
+        <Rule>
+          <Name>name-labels</Name>
+          <MaxScaleDenominator>250000</MaxScaleDenominator>
+          <TextSymbolizer>
+            <Label><ogc:PropertyName>gml:name</ogc:PropertyName></Label>
+            <Font>
+              <CssParameter name="font-family">SansSerif</CssParameter>
+              <CssParameter name="font-size">12</CssParameter>
+              <CssParameter name="font-weight">bold</CssParameter>
+            </Font>
+            <LabelPlacement>
+              <PointPlacement>
+                <AnchorPoint><AnchorPointX>0</AnchorPointX><AnchorPointY>0.5</AnchorPointY></AnchorPoint>
+                <Displacement><DisplacementX>9</DisplacementX><DisplacementY>0</DisplacementY></Displacement>
+              </PointPlacement>
+            </LabelPlacement>
+            <Halo>
+              <Radius>2</Radius>
+              <Fill><CssParameter name="fill">#ffffff</CssParameter></Fill>
+            </Halo>
+            <Fill><CssParameter name="fill">#222222</CssParameter></Fill>
+          </TextSymbolizer>
+          <VendorOption name="inclusion">mapOnly</VendorOption>
         </Rule>
       </FeatureTypeStyle>
     </UserStyle>

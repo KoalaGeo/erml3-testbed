@@ -4,7 +4,7 @@
      in document order is the most recent. -->
 <StyledLayerDescriptor version="1.0.0"
     xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc"
-    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gml="http://www.opengis.net/gml"
+    xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gml="http://www.opengis.net/gml/3.2"
     xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0">
   <NamedLayer>
     <Name>er:Mine</Name>
@@ -84,6 +84,32 @@
             <Fill><CssParameter name="fill">#9E9E9E</CssParameter></Fill>
             <Stroke><CssParameter name="stroke">#2A2A2A</CssParameter><CssParameter name="stroke-width">0.8</CssParameter></Stroke>
           </Mark><Size>14</Size></Graphic></PointSymbolizer>
+        </Rule>
+      </FeatureTypeStyle>
+      <FeatureTypeStyle>
+        <Rule>
+          <Name>name-labels</Name>
+          <MaxScaleDenominator>250000</MaxScaleDenominator>
+          <TextSymbolizer>
+            <Label><ogc:PropertyName>gml:name</ogc:PropertyName></Label>
+            <Font>
+              <CssParameter name="font-family">SansSerif</CssParameter>
+              <CssParameter name="font-size">12</CssParameter>
+              <CssParameter name="font-weight">bold</CssParameter>
+            </Font>
+            <LabelPlacement>
+              <PointPlacement>
+                <AnchorPoint><AnchorPointX>0</AnchorPointX><AnchorPointY>0.5</AnchorPointY></AnchorPoint>
+                <Displacement><DisplacementX>9</DisplacementX><DisplacementY>0</DisplacementY></Displacement>
+              </PointPlacement>
+            </LabelPlacement>
+            <Halo>
+              <Radius>2</Radius>
+              <Fill><CssParameter name="fill">#ffffff</CssParameter></Fill>
+            </Halo>
+            <Fill><CssParameter name="fill">#222222</CssParameter></Fill>
+          </TextSymbolizer>
+          <VendorOption name="inclusion">mapOnly</VendorOption>
         </Rule>
       </FeatureTypeStyle>
     </UserStyle>

@@ -1,7 +1,9 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, resource, signal } from '@angular/core';
 
+import { staleOperatingEnd } from './config';
 import { FeatureHit, MineInfo, MineralOccurrenceInfo, OreMeasureInfo, Qty, Ref } from './models';
+import { ResourceAnalysis } from './resource-analysis';
 import { StateService } from './state.service';
 import { WfsService } from './wfs.service';
 
@@ -20,7 +22,7 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
 
 @Component({
   selector: 'app-info-panel',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, ResourceAnalysis],
   template: `
     <div class="head">
       <h2>Information</h2>
@@ -43,6 +45,7 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
         <dl>
           <dt>Identifier</dt><dd class="uri">{{ f.identifier }}</dd>
           @if (f.type) { <dt>Type</dt><dd>{{ t(f.type) }}</dd> }
+          @if (commodityNames(); as names) { <dt>Commodities</dt><dd>{{ names }}</dd> }
           @if (f.depositModel) { <dt>Deposit model</dt><dd>{{ t(f.depositModel) }}</dd> }
           @if (f.expression.length) { <dt>Expression</dt><dd>{{ f.expression.join(', ') }}</dd> }
           @if (f.form.length) { <dt>Form</dt><dd>{{ f.form.join(', ') }}</dd> }
@@ -61,10 +64,30 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
               @if (parentError(); as error) { <div class="error" role="status">{{ error }}</div> }
             </dd>
           }
+          @if (mineLink.hasValue() && mineLink.value(); as link) {
+            <dt>Mine</dt>
+            <dd>
+              <button type="button" class="link parent-link" [disabled]="loadingMine()" (click)="openMine(link.identifier)">
+                {{ link.name ?? link.identifier }}
+              </button>
+              @if (link.status) { <span class="status-chip" [attr.data-status]="statusSlug(link.status)">{{ t(link.status) }}</span> }
+              @if (staleEnd(link.status?.href, link.endDate); as end) {
+                <div class="stale" role="note">⚠ GA gives an end date of {{ end }}, so this status may be out of date</div>
+              }
+              @if (link.via !== f.identifier) { <div class="muted small">via {{ link.viaName ?? link.via }}</div> }
+              @if (loadingMine()) { <span role="status"> Loading mine…</span> }
+              @if (mineError(); as error) { <div class="error" role="status">{{ error }}</div> }
+            </dd>
+          }
           @if (f.lonLat) { <dt>Location</dt><dd>{{ f.lonLat[1] | number: '1.4-4' }}, {{ f.lonLat[0] | number: '1.4-4' }}
             @if (f.positionalAccuracy) { <span class="muted">(± {{ q(f.positionalAccuracy) }})</span> }</dd> }
           @if (f.observationMethod) { <dt>Located by</dt><dd>{{ f.observationMethod }}</dd> }
         </dl>
+
+        <p><button type="button" class="analyse" (click)="analysisOccurrence.set(f)">Analyse Resources</button></p>
+        @if (analysisOccurrence(); as occurrence) {
+          <app-resource-analysis [occurrence]="occurrence" (closed)="analysisOccurrence.set(null)" />
+        }
 
         @if (state.loadingChild()) { <p role="status">Loading child details…</p> }
         @if (state.childError(); as error) { <p class="error" role="status">{{ error }}</p> }
@@ -112,20 +135,13 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
           </ul>
         }
 
-        <h4>Commodities</h4>
-        <table>
-          <thead><tr><th>Rank</th><th>Commodity</th></tr></thead>
-          <tbody>
-            @for (c of f.commodities; track c.gmlId) { <tr><td>{{ c.rank ?? '–' }}</td><td>{{ c.label }}</td></tr> }
-          </tbody>
-        </table>
-
         @if (f.estimates.length) {
           <h4>Ore estimates</h4>
           @for (entry of oreTables(); track $index) {
             <div class="estimate">
               <div class="est-head">{{ entry.estimate.date ?? 'undated' }} · {{ t(entry.estimate.method) }}</div>
               @if (entry.estimate.source) { <div class="muted small">{{ entry.estimate.source }}</div> }
+              @if (entry.columns.length) {
               <div class="ore-scroll">
                 <table class="ore-table" aria-label="Ore estimate by category">
                   <thead><tr>
@@ -163,6 +179,7 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
                   </tbody>
                 </table>
               </div>
+              }
               @if (entry.other.length) {
                 <div class="muted small combined-label">Combined or other categories</div>
                 <table aria-label="Combined or other ore estimate categories">
@@ -208,7 +225,15 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
         <dl>
           <dt>Identifier</dt><dd class="uri">{{ f.identifier }}</dd>
           @for (s of f.statuses; track $index) {
-            <dt>Status</dt><dd>{{ t(s.status) }}@if (s.startDate) { <span class="muted"> since {{ s.startDate }}</span> }@if (s.endDate) { <span class="muted"> until {{ s.endDate }}</span> }</dd>
+            <dt>Status</dt>
+            <dd>
+              @if (staleEnd(s.status?.href, s.endDate); as end) {
+                {{ t(s.status) }}@if (s.startDate) { <span class="muted"> since {{ s.startDate }}</span> }
+                <div class="stale" role="note">⚠ GA reports this mine as operating, but gives an end date of {{ end }}: the status or the date is out of date</div>
+              } @else {
+                {{ t(s.status) }}@if (s.startDate) { <span class="muted"> since {{ s.startDate }}</span> }@if (s.endDate) { <span class="muted"> until {{ s.endDate }}</span> }
+              }
+            </dd>
           }
           @if (f.names.length > 1) { <dt>Names</dt><dd>@for (n of f.names; track $index) { <div>{{ n.name }}@if (n.preferred) { <span class="muted"> (preferred)</span> }</div> }</dd> }
           @if (f.lonLat) { <dt>Location</dt><dd>{{ f.lonLat[1] | number: '1.4-4' }}, {{ f.lonLat[0] | number: '1.4-4' }}
@@ -263,7 +288,15 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
     h4 { margin: 1rem 0 0.35rem; font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
     .link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font: inherit; font-size: 0.85rem; }
     .back { display: block; margin-bottom: 0.4rem; }
+    .analyse { font: inherit; background: var(--cgi-purple); color: white; border: 0; border-radius: 4px; padding: .4rem .65rem; cursor: pointer; }
     .parent-link { text-decoration: underline; }
+    .status-chip { display: inline-block; margin-left: 0.4rem; font-size: 0.7rem; font-weight: 600; padding: 0.05rem 0.4rem;
+      border-radius: 3px; background: #eceaf2; color: #3d3852; vertical-align: middle; }
+    .status-chip[data-status='operating'] { background: #dcf1e2; color: #1d5b2e; }
+    .status-chip[data-status='care-and-maintenance'] { background: #fbeed5; color: #7a4a06; }
+    .status-chip[data-status='under-development'], .status-chip[data-status='feasibility'] { background: #dde8f8; color: #1f4d8a; }
+    .stale { margin-top: 0.2rem; font-size: 0.78rem; line-height: 1.3; color: #7a4a06; background: #fbeed5;
+      border-radius: 3px; padding: 0.2rem 0.4rem; }
     .children-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin-top: 1rem; }
     .children-heading h4 { margin: 0; }
     .kind { font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.35rem; border-radius: 3px; background: var(--cgi-purple); color: #fff; vertical-align: middle; }
@@ -296,12 +329,47 @@ function categorySlug(measure: OreMeasureInfo): string | undefined {
 export class InfoPanel {
   protected readonly state = inject(StateService);
   private readonly wfs = inject(WfsService);
+  protected readonly analysisOccurrence = signal<MineralOccurrenceInfo | null>(null);
   protected readonly loadingParent = signal(false);
   private readonly parentFailure = signal<{ selection: ReturnType<StateService['selected']>; message: string } | null>(null);
   protected readonly parentError = computed(() => {
     const failure = this.parentFailure();
     return failure && failure.selection === this.state.selected() ? failure.message : null;
   });
+
+  /** Mine worked on the selected occurrence (or on its deposit), from the flattened summary layer. */
+  protected readonly mineLink = resource({
+    params: () => this.mo() ?? undefined,
+    loader: ({ params }) => this.wfs.mineLink(params),
+  });
+  protected readonly loadingMine = signal(false);
+  private readonly mineFailure = signal<{ selection: ReturnType<StateService['selected']>; message: string } | null>(null);
+  protected readonly mineError = computed(() => {
+    const failure = this.mineFailure();
+    return failure && failure.selection === this.state.selected() ? failure.message : null;
+  });
+
+  protected async openMine(identifier: string): Promise<void> {
+    const selection = this.state.selected();
+    this.mineFailure.set(null);
+    this.loadingMine.set(true);
+    try {
+      const mine = await this.wfs.findMine(identifier);
+      if (this.state.selected() !== selection || this.state.rightPane() !== 'info') return;
+      if (mine) this.openOccurrence(mine);
+      else this.mineFailure.set({ selection, message: 'Mine is unavailable in the local dataset.' });
+    } catch {
+      this.mineFailure.set({ selection, message: 'Could not load the mine. Try again.' });
+    } finally {
+      this.loadingMine.set(false);
+    }
+  }
+
+  protected readonly staleEnd = staleOperatingEnd;
+
+  protected statusSlug(status: Ref): string {
+    return status.href?.split('/').filter(Boolean).pop() ?? status.title?.trim().toLowerCase().replace(/\s+/g, '-') ?? '';
+  }
 
   protected async openParent(identifier: string): Promise<void> {
     const selection = this.state.selected();
@@ -326,6 +394,9 @@ export class InfoPanel {
     const d = this.state.selected()?.detail;
     return d?.kind === 'MineralOccurrence' ? (d as MineralOccurrenceInfo) : null;
   });
+  protected readonly commodityNames = computed(() =>
+    this.mo()?.commodities.map((commodity) => commodity.label).join(', ') ?? '');
+
   protected readonly oreTables = computed(() => {
     const feature = this.mo();
     if (!feature) return [];
@@ -335,10 +406,12 @@ export class InfoPanel {
       (rank.get(a) ?? Infinity) - (rank.get(b) ?? Infinity) || a.localeCompare(b);
 
     return feature.estimates.map((estimate) => {
+      // Only show categories that report something: an ore tonnage or a grade/amount for some commodity.
       const columns = ORE_CATEGORIES.map((category) => ({
         ...category,
         measures: estimate.measures.filter((measure) => categorySlug(measure) === category.slug),
-      }));
+      })).filter((column) => column.measures.some((measure) =>
+        measure.ore || measure.grades.some((grade) => grade.grade || grade.amount)));
       const names = new Set(columns.flatMap((column) =>
         column.measures.flatMap((measure) => measure.grades.map((grade) => grade.commodity))));
       return {

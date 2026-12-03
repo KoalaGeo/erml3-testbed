@@ -1,11 +1,15 @@
 import { Injectable, computed, inject, resource, signal } from '@angular/core';
 
-import { LayerDef, OVERLAY_LAYERS } from './config';
+import {
+  DepositFilter, LayerDef, MineFilter, NO_DEPOSIT_FILTER, NO_MINE_FILTER, OVERLAY_LAYERS, depositFilterCql, mineFilterCql,
+} from './config';
 import { ChildOccurrence, FeatureHit } from './models';
 import { WfsService } from './wfs.service';
 
 export type LeftPane = 'layers' | 'about' | null;
 export type RightPane = 'search' | 'info' | null;
+
+export type Basemap = 'osm' | 'satellite' | 'none';
 
 /** Application state shared by the menu, panels and map (signals, so the zoneless app re-renders). */
 @Injectable({ providedIn: 'root' })
@@ -13,8 +17,14 @@ export class StateService {
   readonly leftPane = signal<LeftPane>('layers');
   readonly rightPane = signal<RightPane>(null);
 
-  readonly basemapVisible = signal(true);
+  readonly basemap = signal<Basemap>('osm');
   readonly layers = signal<LayerDef[]>(OVERLAY_LAYERS.map((l) => ({ ...l })));
+  /** Status / commodity filter on the Mines layer (drawn and clicked through erl:MineView). */
+  readonly mineFilter = signal<MineFilter>(NO_MINE_FILTER);
+  readonly mineCql = computed(() => mineFilterCql(this.mineFilter()));
+  /** Commodity filter on the deposits layer (drawn and clicked through erl:MineralOccurrenceView). */
+  readonly depositFilter = signal<DepositFilter>(NO_DEPOSIT_FILTER);
+  readonly depositCql = computed(() => depositFilterCql(this.depositFilter()));
 
   /** Features found at the last map click (several when points overlap). */
   readonly clickHits = signal<FeatureHit[]>([]);
@@ -30,7 +40,7 @@ export class StateService {
   readonly childOccurrences = resource({
     params: () => {
       const detail = this.selected()?.detail;
-      return detail?.kind === 'MineralOccurrence' ? detail.identifier : undefined;
+      return detail?.kind === 'MineralOccurrence' ? detail : undefined;
     },
     loader: ({ params }) => this.wfs.findChildOccurrences(params),
   });
@@ -60,6 +70,11 @@ export class StateService {
   /** Search state is kept here so it survives switching to the info section and back. */
   readonly searchText = signal('');
   readonly searchResults = signal<FeatureHit[] | null>(null);
+
+  /** Map view extent, lon/lat [west, south, east, north] (set by the map on every move). */
+  readonly viewExtent = signal<[number, number, number, number] | null>(null);
+  /** The menu bar's Analyse Resources dialog is open. */
+  readonly areaAnalysisOpen = signal(false);
 
   /** One-shot request for the map to centre on a location (lon/lat). */
   readonly zoomRequest = signal<{ lonLat: [number, number]; at: number } | null>(null);

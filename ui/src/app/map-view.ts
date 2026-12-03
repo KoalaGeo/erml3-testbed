@@ -13,6 +13,7 @@ import VectorLayer from 'ol/layer/Vector';
 import { fromLonLat, toLonLat, transformExtent } from 'ol/proj';
 import ImageWMS from 'ol/source/ImageWMS';
 import OSM from 'ol/source/OSM';
+import XYZ from 'ol/source/XYZ';
 import VectorSource from 'ol/source/Vector';
 import { unByKey } from 'ol/Observable';
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style';
@@ -47,7 +48,8 @@ export class MapView {
   private readonly mapEl = viewChild.required<ElementRef<HTMLDivElement>>('mapEl');
 
   private map?: OlMap;
-  private basemap?: TileLayer<OSM>;
+  private osmLayer?: TileLayer<OSM>;
+  private satelliteLayer?: TileLayer<XYZ>;
   private readonly overlays = new Map<string, ImageLayer<ImageWMS>>();
   private readonly marker = new VectorSource();
   private readonly childPoints = new VectorSource<Feature<Point>>();
@@ -78,7 +80,23 @@ export class MapView {
       }
     });
 
-    effect(() => this.basemap?.setVisible(this.state.basemapVisible()));
+    effect(() => {
+      // read both filters up front: the overlays don't exist on the first run
+      const filters = { mine: this.state.mineCql(), deposit: this.state.depositCql() };
+      for (const [name, layer] of this.overlays) {
+        const source = layer.getSource();
+        const cql = name === 'er:Mine' ? filters.mine : name === MINERAL_OCCURRENCE_LAYER ? filters.deposit : null;
+        if (source && (source.getParams()['CQL_FILTER'] ?? null) !== cql) {
+          source.updateParams({ CQL_FILTER: cql ?? undefined });
+        }
+      }
+    });
+
+    effect(() => {
+      const basemap = this.state.basemap();
+      this.osmLayer?.setVisible(basemap === 'osm');
+      this.satelliteLayer?.setVisible(basemap === 'satellite');
+    });
 
     effect(() => {
       const req = this.state.zoomRequest();
@@ -123,17 +141,30 @@ export class MapView {
     });
   }
 
+  /** CQL_FILTER for an overlay's WMS layer, from the layer filters (null: unfiltered). */
+  private layerCql(name: string): string | null {
+    return name === 'er:Mine' ? this.state.mineCql() :
+      name === MINERAL_OCCURRENCE_LAYER ? this.state.depositCql() : null;
+  }
+
   private createMap(): void {
-    this.basemap = new TileLayer({ source: new OSM(), visible: this.state.basemapVisible() });
+    this.osmLayer = new TileLayer({ source: new OSM(), visible: this.state.basemap() === 'osm' });
+    this.satelliteLayer = new TileLayer({
+      source: new XYZ({
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attributions: 'Imagery © <a href="https://www.esri.com/" target="_blank" rel="noopener">Esri</a>, Maxar, Earthstar Geographics, and the GIS User Community',
+        maxZoom: 19,
+        crossOrigin: 'anonymous',
+      }),
+      visible: this.state.basemap() === 'satellite',
+    });
     const overlayLayers = this.state.layers().map((def) => {
       const layer = new ImageLayer({
         source: new ImageWMS({
           url: WMS_URL,
           params: {
-            LAYERS: def.name, FORMAT: 'image/png', TRANSPARENT: true,
-            ...(def.name === MINERAL_OCCURRENCE_LAYER ? {
-              STYLES: 'erml_mineraloccurrence_projects_deposits',
-            } : {}),
+            LAYERS: def.wmsLayer ?? def.name, STYLES: def.wmsStyle ?? '', FORMAT: 'image/png', TRANSPARENT: true,
+            ...(this.layerCql(def.name) ? { CQL_FILTER: this.layerCql(def.name) } : {}),
           },
           serverType: 'geoserver',
           ratio: 1,
@@ -183,7 +214,7 @@ export class MapView {
 
     this.map = new OlMap({
       target: this.mapEl().nativeElement,
-      layers: [this.basemap, ...overlayLayers.reverse(), this.childLayer, markerLayer],
+      layers: [this.osmLayer, this.satelliteLayer, ...overlayLayers.reverse(), this.childLayer, markerLayer],
       controls: defaultControls().extend([new ScaleLine()]),
       view: new View({ center: fromLonLat([134, -27]), zoom: 4 }),
     });
@@ -200,6 +231,12 @@ export class MapView {
       });
     }
     this.map.on('singleclick', (evt) => void this.identify(evt.pixel));
+    this.map.on('moveend', () => {
+      const size = this.map?.getSize();
+      if (!size || !size[0] || !size[1]) return;
+      const [w, s, e, n] = transformExtent(this.map!.getView().calculateExtent(size), 'EPSG:3857', 'EPSG:4326');
+      this.state.viewExtent.set([Math.max(w, -180), Math.max(s, -90), Math.min(e, 180), Math.min(n, 90)]);
+    });
   }
 
   private async identify(pixel: number[]): Promise<void> {
@@ -235,7 +272,9 @@ export class MapView {
     this.state.identifying.set(true);
     this.state.identifyError.set(null);
     try {
-      const hits = await this.wfs.identify(queryable, bbox);
+      const hits = await this.wfs.identify(queryable, bbox, {
+        mineCql: this.state.mineCql(), depositCql: this.state.depositCql(),
+      });
       if (sequence !== this.clickSequence) return;
       this.state.searchResults.set(null);  // the back link now leads to this click's features
       this.state.clickHits.set(hits);

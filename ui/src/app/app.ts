@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 
 import { AboutPanel } from './about-panel';
+import { AreaAnalysis } from './area-analysis';
 import { InfoPanel } from './info-panel';
 import { LayersPanel } from './layers-panel';
 import { MapView } from './map-view';
@@ -9,7 +10,7 @@ import { StateService } from './state.service';
 
 @Component({
   selector: 'app-root',
-  imports: [MapView, LayersPanel, AboutPanel, SearchPanel, InfoPanel],
+  imports: [MapView, LayersPanel, AboutPanel, SearchPanel, InfoPanel, AreaAnalysis],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

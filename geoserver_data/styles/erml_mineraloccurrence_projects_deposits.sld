@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<StyledLayerDescriptor xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc" version="1.0.0" xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0" xmlns:xlink="http://www.w3.org/1999/xlink">
+<StyledLayerDescriptor xmlns:gml="http://www.opengis.net/gml/3.2" xmlns="http://www.opengis.net/sld" xmlns:ogc="http://www.opengis.net/ogc" version="1.0.0" xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0" xmlns:xlink="http://www.w3.org/1999/xlink">
   <NamedLayer>
     <Name>er:MineralOccurrence</Name>
     <UserStyle>
@@ -447,6 +447,44 @@
               <Size>8</Size>
             </Graphic>
           </PointSymbolizer>
+        </Rule>
+      </FeatureTypeStyle>
+      <FeatureTypeStyle>
+        <Rule>
+          <Name>name-labels</Name>
+          <ogc:Filter>
+            <ogc:Or>
+              <ogc:PropertyIsEqualTo>
+                <ogc:PropertyName>er:type/@xlink:href</ogc:PropertyName>
+                <ogc:Literal>http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/deposit</ogc:Literal>
+              </ogc:PropertyIsEqualTo>
+              <ogc:PropertyIsEqualTo>
+                <ogc:PropertyName>er:type/@xlink:href</ogc:PropertyName>
+                <ogc:Literal>http://resource.geosciml.org/classifier/cgi/mineral-occurrence-type/project</ogc:Literal>
+              </ogc:PropertyIsEqualTo>
+            </ogc:Or>
+          </ogc:Filter>
+          <MaxScaleDenominator>250000</MaxScaleDenominator>
+          <TextSymbolizer>
+            <Label><ogc:PropertyName>gml:name</ogc:PropertyName></Label>
+            <Font>
+              <CssParameter name="font-family">SansSerif</CssParameter>
+              <CssParameter name="font-size">12</CssParameter>
+              <CssParameter name="font-weight">bold</CssParameter>
+            </Font>
+            <LabelPlacement>
+              <PointPlacement>
+                <AnchorPoint><AnchorPointX>0</AnchorPointX><AnchorPointY>0.5</AnchorPointY></AnchorPoint>
+                <Displacement><DisplacementX>9</DisplacementX><DisplacementY>0</DisplacementY></Displacement>
+              </PointPlacement>
+            </LabelPlacement>
+            <Halo>
+              <Radius>2</Radius>
+              <Fill><CssParameter name="fill">#ffffff</CssParameter></Fill>
+            </Halo>
+            <Fill><CssParameter name="fill">#222222</CssParameter></Fill>
+          </TextSymbolizer>
+          <VendorOption name="inclusion">mapOnly</VendorOption>
         </Rule>
       </FeatureTypeStyle>
     </UserStyle>
