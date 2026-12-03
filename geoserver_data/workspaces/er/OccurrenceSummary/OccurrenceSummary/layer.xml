@@ -1,9 +1,0 @@
-<layer>
-  <name>OccurrenceSummary</name>
-  <id>LayerInfoImpl-er-OccurrenceSummary</id>
-  <type>VECTOR</type>
-  <defaultStyle><id>StyleInfoImpl-point</id></defaultStyle>
-  <resource class="featureType"><id>FeatureTypeInfoImpl-er-OccurrenceSummary</id></resource>
-  <advertised>false</advertised>
-  <enabled>true</enabled>
-</layer>

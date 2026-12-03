@@ -1,132 +1,167 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { LayerDef, OVERLAY_LAYERS } from './config';
+import { ColourBy, OCCURRENCE_TYPE_CLASSES, OVERLAYS } from './config';
 import { DataService } from './data.service';
-import { FeatureHit, FeatureRef } from './models';
+import type { Summary } from './dataset';
+import { footprint } from './dataset';
 
-export type LeftPane = 'layers' | 'about' | null;
-export type RightPane = 'search' | 'info' | null;
+export type LeftPane = 'explore' | 'model' | 'vocab' | 'about' | null;
+export type RightPane = 'info' | 'search' | null;
+export type InfoTab = 'overview' | 'record' | 'links' | 'gml' | 'json';
+
+/** Map and list filters. Vocabulary filters include narrower concepts (SKOS broader/narrower). */
+export interface Filters {
+  /** commodity term (CGI commodity-code); a group such as "precious metal" takes its members */
+  commodity: string | null;
+  /** ICS unit: mineralisation age overlaps it */
+  age: string | null;
+  /** mineral deposit type (test bed vocabulary), or a group of them */
+  model: string | null;
+  /** any vocabulary term: features that use it anywhere in their record */
+  term: string | null;
+  /** er:type slugs of mineral occurrences shown */
+  kinds: string[];
+}
+
+const NO_FILTERS: Filters = { commodity: null, age: null, model: null, term: null, kinds: OCCURRENCE_TYPE_CLASSES.map((c) => c.key) };
 
 /** Application state shared by the menu, panels and map (signals, so the zoneless app re-renders). */
 @Injectable({ providedIn: 'root' })
 export class StateService {
-  private readonly data = inject(DataService);
+  private readonly dataService = inject(DataService);
+  private readonly data = this.dataService.data;
 
-  readonly leftPane = signal<LeftPane>('layers');
+  readonly leftPane = signal<LeftPane>('explore');
   readonly rightPane = signal<RightPane>(null);
+  readonly infoTab = signal<InfoTab>('overview');
+  readonly timeline = signal(true);
 
-  readonly basemapVisible = signal(true);
-  readonly layers = signal<LayerDef[]>(OVERLAY_LAYERS.map((l) => ({ ...l })));
-  /** Draw only er:type project and deposit occurrences (the GeoServer map style's filter). */
-  readonly projectsAndDepositsOnly = signal(true);
+  readonly colourBy = signal<ColourBy>('commodity');
+  /** language of ICS chart labels */
+  readonly lang = signal('en');
+  readonly layers = signal<Record<string, boolean>>(Object.fromEntries(OVERLAYS.map((l) => [l.key, l.visible])));
+  readonly basemap = signal(true);
 
-  /** Features found at the last map click (several when points overlap). */
-  readonly clickHits = signal<FeatureRef[]>([]);
-  /** Feature shown in the information section. */
-  readonly selected = signal<FeatureHit | null>(null);
-  /** A feature's GML document is being fetched. */
-  readonly loading = signal(false);
-  readonly loadError = signal<string | null>(null);
-  /** Several children under one click: the user picks one. */
-  readonly childChoices = signal<FeatureRef[]>([]);
-  private openSequence = 0;
-
-  /** Occurrences whose er:parent is the selected occurrence. */
-  readonly childOccurrences = computed(() => {
-    this.data.snapshot.value();  // recompute once the snapshot arrives
-    const detail = this.selected()?.detail;
-    return detail?.kind === 'MineralOccurrence' && detail.identifier ? this.data.children(detail.identifier) : [];
-  });
-  private readonly isolatedGroup = signal<{ parent: FeatureHit; children: FeatureRef[] } | null>(null);
-  /** The parent/children group the map is filtered to, while the selection is part of it. */
-  readonly isolatedFamily = computed(() => {
-    const group = this.isolatedGroup();
-    const hit = this.selected();
-    if (!group || !hit) return null;
-    return hit.gmlId === group.parent.gmlId || group.children.some((child) => child.gmlId === hit.gmlId) ? group : null;
+  readonly filters = signal<Filters>(NO_FILTERS);
+  readonly filtered = computed(() => {
+    const f = this.filters();
+    return !!(f.commodity || f.age || f.model || f.term || f.kinds.length < NO_FILTERS.kinds.length);
   });
 
-  /** Search state is kept here so it survives switching to the info section and back. */
+  /** gml:identifier of the feature in the information pane, and the trail that led to it */
+  readonly selected = signal<string | null>(null);
+  readonly history = signal<string[]>([]);
+  readonly selectedFeature = computed(() => this.data()?.get(this.selected() ?? undefined));
+
+  /** vocabulary concept shown in the vocabulary pane */
+  readonly concept = signal<string | null>(null);
+
+  /** features at the last map click, when several overlap */
+  readonly clickHits = signal<string[]>([]);
   readonly searchText = signal('');
-  readonly searchResults = signal<FeatureRef[] | null>(null);
 
-  /** One-shot request for the map to centre on a location (lon/lat). */
-  readonly zoomRequest = signal<{ lonLat: [number, number]; at: number } | null>(null);
+  /** one-shot request for the map to show a place or an extent */
+  readonly zoomRequest = signal<{ center?: [number, number]; bounds?: [number, number, number, number]; at: number } | null>(null);
+
+  /** Identifiers of the features that pass the filters (every type). */
+  readonly visible = computed(() => {
+    const data = this.data();
+    const out = new Set<string>();
+    if (!data) return out;
+    const f = this.filters();
+    const vocab = data.vocab;
+    const commodities = f.commodity ? vocab.descendants(f.commodity) : null;
+    const models = f.model ? vocab.descendants(f.model) : null;
+    const unit = f.age ? vocab.icsUnit(f.age) : undefined;
+    const using = f.term ? data.using(f.term) : null;
+    const kinds = new Set(f.kinds);
+    const ageOk = (s: Summary): boolean =>
+      !unit || (s.older !== undefined && s.older >= unit.end && (s.younger ?? s.older) <= unit.begin);
+
+    for (const s of data.summaries.values()) {
+      if (s.type === 'er:MineralSystem') continue;
+      if (s.type === 'er:MineralOccurrence' && !kinds.has(s.kind ?? '')) continue;
+      if (commodities && !s.commodities.some((c) => commodities.has(c))) continue;
+      if (models && !s.models.some((m) => models.has(m))) continue;
+      if (unit) {
+        const deposits = s.type === 'er:MineralOccurrence' ? [s] : s.deposits.map((d) => data.summary(d)!).filter(Boolean);
+        if (!deposits.some(ageOk)) continue;
+      }
+      if (using && !using.has(s.identifier)) continue;
+      out.add(s.identifier);
+    }
+    // a mineral system shows while any of its resources does (or when it uses the term itself)
+    for (const s of data.summaries.values()) {
+      if (s.type !== 'er:MineralSystem') continue;
+      if (using?.has(s.identifier) || s.deposits.some((d) => out.has(d))) out.add(s.identifier);
+    }
+    return out;
+  });
 
   toggleLeft(pane: Exclude<LeftPane, null>): void {
     this.leftPane.update((cur) => (cur === pane ? null : pane));
   }
 
-  toggleSearch(): void {
-    this.rightPane.update((cur) => (cur === 'search' ? null : 'search'));
+  toggleRight(pane: Exclude<RightPane, null>): void {
+    this.rightPane.update((cur) => (cur === pane ? null : pane));
   }
 
-  updateLayer(typeName: string, change: Partial<LayerDef>): void {
-    this.layers.update((ls) => ls.map((l) => (l.typeName === typeName ? { ...l, ...change } : l)));
+  setFilter<K extends keyof Filters>(key: K, value: Filters[K]): void {
+    this.filters.update((f) => ({ ...f, [key]: value }));
   }
 
-  toggleChildrenOnly(): void {
-    if (this.isolatedFamily()) {
-      this.isolatedGroup.set(null);
+  clearFilters(): void {
+    this.filters.set(NO_FILTERS);
+  }
+
+  toggleLayer(key: string): void {
+    this.layers.update((l) => ({ ...l, [key]: !l[key] }));
+  }
+
+  /** Shows a feature in the information pane; optionally moves the map to it. */
+  open(identifier: string, options: { zoom?: boolean; tab?: InfoTab } = {}): void {
+    const current = this.selected();
+    if (current && current !== identifier) this.history.update((h) => [...h.slice(-30), current]);
+    this.selected.set(identifier);
+    this.clickHits.set([]);
+    this.rightPane.set('info');
+    if (options.tab) this.infoTab.set(options.tab);
+    if (options.zoom) this.zoomTo(identifier);
+  }
+
+  back(): void {
+    const trail = this.history();
+    if (!trail.length) return;
+    this.history.set(trail.slice(0, -1));
+    this.selected.set(trail.at(-1)!);
+    this.zoomTo(trail.at(-1)!);
+  }
+
+  close(): void {
+    this.selected.set(null);
+    this.history.set([]);
+    this.rightPane.set(null);
+  }
+
+  zoomTo(identifier: string): void {
+    const data = this.data();
+    const s = data?.summary(identifier);
+    if (!data || !s) return;
+    if (s.coordinates) {
+      this.zoomRequest.set({ center: s.coordinates, at: Date.now() });
       return;
     }
-    const parent = this.selected();
-    const children = this.childOccurrences();
-    if (parent && children.length) {
-      this.isolatedGroup.set({ parent, children });
-    }
+    const points = s.deposits.map((d) => data.summary(d)?.coordinates).filter((c): c is [number, number] => !!c);
+    if (!points.length) return;
+    const ring = footprint(points);
+    const xs = ring.map((p) => p[0]);
+    const ys = ring.map((p) => p[1]);
+    this.zoomRequest.set({ bounds: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], at: Date.now() });
   }
 
-  /** Show the result of a map click: open a single feature, or list several. */
-  showClickHits(hits: FeatureRef[]): void {
-    this.searchResults.set(null);  // the back link now leads to this click's features
-    this.openSequence++;
-    this.loading.set(false);
-    this.loadError.set(null);
-    this.childChoices.set([]);
-    this.clickHits.set(hits);
-    this.selected.set(null);
-    this.rightPane.set('info');
-    if (hits.length === 1) void this.open(hits[0], { keepHits: true });
-  }
-
-  /** Load a feature's ERML 3.0 document and show it, optionally centring the map on it. */
-  async open(ref: FeatureRef, options: { zoom?: boolean; keepHits?: boolean } = {}): Promise<void> {
-    const sequence = ++this.openSequence;
-    this.childChoices.set([]);
-    this.loadError.set(null);
-    this.loading.set(true);
-    this.rightPane.set('info');
-    if (!options.keepHits) this.clickHits.set([]);
-    if (options.zoom) this.zoomRequest.set({ lonLat: ref.lonLat, at: Date.now() });
-    try {
-      const hit = await this.data.feature(ref);
-      if (sequence === this.openSequence) this.selected.set(hit);
-    } catch (e) {
-      if (sequence === this.openSequence) this.loadError.set(`Could not load ${ref.name}: ${e instanceof Error ? e.message : e}`);
-    } finally {
-      if (sequence === this.openSequence) this.loading.set(false);
-    }
-  }
-
-  /** Open an occurrence by its identifier (er:parent and er:child xlink:href values). */
-  openIdentifier(identifier: string): void {
-    const ref = this.data.byIdentifier(identifier);
-    if (ref) {
-      void this.open(ref, { zoom: true });
-    } else {
-      this.loadError.set(`${identifier} is not in this snapshot.`);
-    }
-  }
-
-  closeInfo(): void {
-    this.openSequence++;
-    this.isolatedGroup.set(null);
-    this.childChoices.set([]);
-    this.loading.set(false);
-    this.loadError.set(null);
-    this.selected.set(null);
-    this.clickHits.set([]);
-    this.rightPane.set(this.searchResults() ? 'search' : null);
+  /** Shows a vocabulary concept in the vocabulary pane. */
+  showConcept(href: string): void {
+    this.concept.set(href);
+    this.leftPane.set('vocab');
   }
 }

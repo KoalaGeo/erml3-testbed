@@ -1,5 +1,5 @@
-# Build the MapLibre UI with the committed snapshot (ui/public/data) and publish it to GitHub Pages.
-# Pull requests build and test only. See docs/5-technical/deployment.md.
+# Check the ERML 3.0 dataset, build the MapLibre UI and publish it to GitHub Pages.
+# Pull requests check and build only. See docs/5-technical/deployment.md.
 name: Pages
 
 on:
@@ -22,23 +22,33 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Test the snapshot export
-        run: python3 tools/test_export.py
-
-      - name: Check the snapshot
-        run: |
-          manifest=ui/public/data/manifest.json
-          if [ ! -f "$manifest" ]; then
-            echo "::warning::No snapshot in ui/public/data: the site will say so. Run tools/export_static.py and commit the result."
-          elif python3 -c "import json,sys; sys.exit(0 if json.load(open('$manifest'))['sample'] else 1)"; then
-            echo "::warning::ui/public/data is the sample fixture, not the published dataset. Run tools/export_static.py against GeoServer and commit the result."
-          fi
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: ui/package-lock.json
+
+      # keys, cardinality, value shapes, references and vocabulary labels (tools/check-data.mjs)
+      - name: Check the dataset
+        run: node tools/check-data.mjs
+
+      - name: Check the dataset is what the generator writes
+        run: node tools/generate-data.mjs --check
+
+      - name: Check the vocabularies against their sources
+        run: python3 tools/build_vocabularies.py --check
+
+      - name: Install xmllint
+        run: sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils
+
+      # the OGC and ISO schemas the ERML XSDs import, fetched once
+      - uses: actions/cache@v4
+        with:
+          path: .cache/schemas
+          key: schemas-${{ hashFiles('ui/public/schemas/**/*.xsd') }}
+
+      - name: Validate every feature as ERML 3.0 GML
+        run: node tools/validate-gml.mjs
 
       - run: npm ci
         working-directory: ui

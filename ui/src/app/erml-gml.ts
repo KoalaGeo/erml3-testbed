@@ -1,242 +1,210 @@
 /**
- * Parses ERML 3.0 GML into the view models in models.ts.
+ * Writes a feature from the ERML 3.0 JSON dataset as an ERML 3.0 GML document.
  *
- * Input is a WFS 2.0 wfs:FeatureCollection exactly as GeoServer App-Schema writes it; the static
- * snapshot stores one such document per feature (tools/export_static.py). Parsing walks direct
- * children by namespace and local name, so it follows the ERML 3.0 schema structure rather than
- * any one encoder's formatting.
+ * Generic over the class table in erml-schema.ts: properties are written in table order, which is
+ * the XSD sequence order, so the output validates against the ERML 3.0 schema
+ * (tools/validate-gml.mjs checks every feature in CI).
+ *
+ * Runs in the browser ("View ERML 3.0 GML") and under Node's type stripping (the validator), so it
+ * has no dependencies and uses no DOM APIs.
  */
-import {
-  ActivityInfo, CommodityInfo, CompositionInfo, ExplorationInfo, FeatureInfo, GradeInfo,
-  MineInfo, MineralOccurrenceInfo, OreEstimateInfo, OreMeasureInfo, Qty, Ref,
-} from './models';
+import { CLASSES, IDENTIFIER_CODESPACE, NS, SRS_NAME, classOf } from './erml-schema';
+import type { ClassDef, ErmlFeature, Prefix, PropertyDef } from './erml-schema';
 
-const NS = {
-  wfs: 'http://www.opengis.net/wfs/2.0',
-  er: 'http://xmlns.earthresourceml.org/EarthResource/3.0',
-  gml: 'http://www.opengis.net/gml/3.2',
-  gsmlb: 'http://www.opengis.net/gsml/4.1/GeoSciML-Basic',
-  swe: 'http://www.opengis.net/swe/2.0',
-  xlink: 'http://www.w3.org/1999/xlink',
-  cit: 'http://standards.iso.org/iso/19115/-3/cit/1.0',
-  gco: 'http://standards.iso.org/iso/19115/-3/gco/1.0',
-  xsi: 'http://www.w3.org/2001/XMLSchema-instance',
-} as const;
-type Prefix = keyof typeof NS;
+export interface GmlOptions {
+  /** URL of earthresourceml.xsd, written to xsi:schemaLocation */
+  schemaLocation?: string;
+  /** Finds a feature by gml:identifier; links marked `inline` are written by value when it resolves. */
+  resolve?: (identifier: string) => ErmlFeature | undefined;
+}
 
-/** Every er:MineralOccurrence and er:Mine in a GetFeature response, parsed. */
-export function parseFeatureCollection(xml: string): FeatureInfo[] {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  const parserError = doc.getElementsByTagName('parsererror')[0];
-  if (parserError) {
-    throw new Error(`Not well-formed XML: ${parserError.textContent?.trim() ?? ''}`);
+type Json = Record<string, unknown>;
+type Attr = [string, string | number | undefined];
+
+interface Context {
+  /** gml:id of the nearest ancestor that has one: the base for generated ids */
+  idBase: string;
+  /** the top-level (or inline) feature that location properties describe */
+  identifier: string;
+  name: string;
+  coordinates?: [number, number];
+}
+
+const ROOT_PREFIXES: Prefix[] = ['er', 'gsmlb', 'gml', 'swe', 'cit', 'gco', 'xlink', 'xsi'];
+
+/** The feature as a standalone GML document. */
+export function featureToGml(feature: ErmlFeature, options: GmlOptions = {}): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${new GmlWriter(options).feature(feature, 0, true)}\n`;
+}
+
+class GmlWriter {
+  private readonly ids = new Set<string>();
+  private readonly options: GmlOptions;
+
+  // No parameter properties: Node's type stripping can't run them.
+  constructor(options: GmlOptions) {
+    this.options = options;
   }
-  const exception = doc.getElementsByTagNameNS('http://www.opengis.net/ows/1.1', 'ExceptionText')[0];
-  if (exception) {
-    throw new Error(exception.textContent ?? 'WFS exception');
-  }
-  const features: FeatureInfo[] = [];
-  for (const member of children(doc.documentElement, 'wfs', 'member')) {
-    const el = member.firstElementChild;
-    if (!el) continue;
-    const detail = el.localName === 'MineralOccurrence' ? parseMineralOccurrence(el) :
-      el.localName === 'Mine' ? parseMine(el) : undefined;
-    if (detail) features.push(detail);
-  }
-  return features;
-}
 
-// ---------------------------------------------------------------- XML helpers
-
-function children(el: Element | null | undefined, p: Prefix, local: string): Element[] {
-  if (!el) return [];
-  return Array.from(el.children).filter((c) => c.namespaceURI === NS[p] && c.localName === local);
-}
-
-function child(el: Element | null | undefined, p: Prefix, local: string): Element | undefined {
-  return children(el, p, local)[0];
-}
-
-/** Follows a path of direct children, e.g. path(el, 'er:status', 'er:MineStatus'). */
-function path(el: Element | null | undefined, ...steps: string[]): Element | undefined {
-  let cur: Element | undefined = el ?? undefined;
-  for (const step of steps) {
-    const [p, local] = step.split(':') as [Prefix, string];
-    cur = child(cur, p, local);
-    if (!cur) return undefined;
-  }
-  return cur;
-}
-
-function all(el: Element | null | undefined, ...steps: string[]): Element[] {
-  if (!el || steps.length === 0) return el ? [el] : [];
-  const [p, local] = steps[0].split(':') as [Prefix, string];
-  return children(el, p, local).flatMap((c) => all(c, ...steps.slice(1)));
-}
-
-function txt(el: Element | null | undefined): string | undefined {
-  const t = el?.textContent?.trim();
-  return t ? t : undefined;
-}
-
-function isNil(el: Element | undefined): boolean {
-  return el?.getAttributeNS(NS.xsi, 'nil') === 'true';
-}
-
-function ref(el: Element | undefined): Ref | undefined {
-  if (!el || isNil(el)) return undefined;
-  const href = el.getAttributeNS(NS.xlink, 'href') ?? undefined;
-  const title = el.getAttributeNS(NS.xlink, 'title') ?? undefined;
-  return href || title ? { href: href || undefined, title: title || undefined } : undefined;
-}
-
-function qty(el: Element | undefined): Qty | undefined {
-  const q = path(el, 'swe:Quantity');
-  const v = txt(path(q, 'swe:value'));
-  if (v === undefined) return undefined;
-  return { value: Number(v), uom: path(q, 'swe:uom')?.getAttribute('code') ?? undefined };
-}
-
-function categoryLabel(el: Element | undefined): string | undefined {
-  const c = path(el, 'swe:Category');
-  return txt(path(c, 'swe:label')) ?? txt(path(c, 'swe:identifier'));
-}
-
-/** gml:pos of a point exported with srsName=EPSG:4283 (GeoServer writes lon lat for this srsName). */
-function lonLat(pointParent: Element | undefined): [number, number] | undefined {
-  const pos = txt(path(pointParent, 'gml:Point', 'gml:pos'));
-  if (!pos) return undefined;
-  const [x, y] = pos.split(/\s+/).map(Number);
-  return [x, y];
-}
-
-function period(el: Element | undefined): { begin?: string; end?: string } {
-  const tp = path(el, 'gml:TimePeriod');
-  return { begin: txt(path(tp, 'gml:beginPosition')), end: txt(path(tp, 'gml:endPosition')) };
-}
-
-function gmlId(el: Element): string {
-  return el.getAttributeNS(NS.gml, 'id') ?? '';
-}
-
-// ---------------------------------------------------------------- feature parsers
-
-function parseMineralOccurrence(mo: Element): MineralOccurrenceInfo {
-  const commodities: CommodityInfo[] = all(mo, 'er:commodityDescription', 'er:Commodity').map((c) => {
-    const r = ref(path(c, 'er:commodity'));
-    const rank = txt(path(c, 'er:commodityRank'));
-    return { gmlId: gmlId(c), label: r?.title ?? r?.href ?? '?', uri: r?.href, rank: rank ? Number(rank) : undefined };
-  }).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
-  const commodityById = new Map(commodities.map((c) => [c.gmlId, c.label]));
-  const grade = (cm: Element): GradeInfo => {
-    const href = path(cm, 'er:commodityOfInterest')?.getAttributeNS(NS.xlink, 'href') ?? '';
-    return {
-      commodity: commodityById.get(href.replace(/^#/, '')) ?? href,
-      grade: qty(path(cm, 'er:grade')),
-      amount: qty(path(cm, 'er:commodityAmount')),
+  feature(feature: ErmlFeature, depth: number, root = false): string {
+    const context: Context = {
+      idBase: feature.id,
+      identifier: feature.properties.identifier,
+      name: feature.properties.name,
+      coordinates: feature.geometry?.coordinates,
     };
-  };
+    return this.object(classOf(feature.featureType), { id: feature.id, ...feature.properties }, depth, context, root);
+  }
 
-  const estimates: OreEstimateInfo[] = all(mo, 'er:oreEstimate', 'er:OreMeasureObservation').map((o) => ({
-    date: txt(path(o, 'er:date', 'gml:TimeInstant', 'gml:timePosition')),
-    method: ref(path(o, 'er:classificationMethod')),
-    source: txt(path(o, 'er:sourceReference', 'cit:CI_Citation', 'cit:title', 'gco:CharacterString')),
-    measures: children(o, 'er', 'oreAmount').flatMap((a) => Array.from(a.children)).map((m): OreMeasureInfo => ({
-      kind: m.localName,
-      category: ref(path(m, 'er:category')),
-      ore: qty(path(m, 'er:ore')),
-      includesReserves: txt(path(m, 'er:includesReserves')) === undefined
-        ? undefined : txt(path(m, 'er:includesReserves')) === 'true',
-      grades: all(m, 'er:measureDetails', 'er:CommodityMeasure').map(grade),
-    })),
-  })).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  private object(def: ClassDef, value: Json, depth: number, context: Context, root = false): string {
+    const attrs: Attr[] = [];
+    if (root) {
+      for (const prefix of ROOT_PREFIXES) attrs.push([`xmlns:${prefix}`, NS[prefix]]);
+      if (this.options.schemaLocation) attrs.push(['xsi:schemaLocation', `${NS.er} ${this.options.schemaLocation}`]);
+    }
+    const id = def.feature ? String(value['id']) : def.generatedId ? this.newId(context.idBase, def.name.toLowerCase()) : undefined;
+    if (id) {
+      this.ids.add(id);
+      attrs.push(['gml:id', id]);
+    }
 
-  const composition: CompositionInfo[] = all(mo, 'er:composition', 'er:EarthResourceMaterial').map((m) => {
-    const range = path(m, 'er:proportion', 'swe:QuantityRange');
-    const values = txt(path(range, 'swe:value'));
-    const unit = path(range, 'swe:uom')?.getAttribute('code') ?? '';
-    return {
-      role: ref(path(m, 'er:earthResourceMaterialRole')),
-      lithology: ref(path(m, 'er:material', 'gsmlb:RockMaterial', 'gsmlb:lithology')),
-      proportion: values ? `${values.split(/\s+/).join('–')} ${unit}`.trim() : undefined,
-    };
-  });
+    const inner = { ...context, idBase: id ?? context.idBase };
+    const children: string[] = [];
+    if (def.feature) {
+      if (typeof value['identifier'] === 'string') {
+        children.push(el(depth + 1, 'gml:identifier', [['codeSpace', IDENTIFIER_CODESPACE]], value['identifier']));
+      }
+      if (typeof value['name'] === 'string') children.push(el(depth + 1, 'gml:name', [], value['name']));
+    }
+    for (const prop of def.props) {
+      const v = value[prop.key];
+      if (v === undefined) continue;
+      for (const item of prop.max > 1 ? (v as unknown[]) : [v]) {
+        children.push(this.property(prop, item, depth + 1, inner));
+      }
+    }
+    if (def.location) {
+      children.push(el(depth + 1, `${def.location}:specification`, [['xlink:href', context.identifier], ['xlink:title', context.name]]));
+      children.push(el(depth + 1, `${def.location}:shape`, [], [this.point(depth + 2, inner)]));
+    }
+    return el(depth, `${def.ns}:${def.name}`, attrs, children);
+  }
 
-  const exploration: ExplorationInfo[] = all(mo, 'er:explorationHistory', 'er:ExplorationActivity').map((e) => ({
-    type: ref(path(e, 'er:activityType')),
-    ...period(path(e, 'er:activityDuration')),
-    result: ref(path(e, 'er:explorationResult')),
-  }));
+  private property(prop: PropertyDef, value: unknown, depth: number, context: Context): string {
+    const name = `${prop.ns}:${prop.key}`;
+    const d = depth + 1;
+    switch (prop.kind) {
+      case 'string':
+      case 'integer':
+        return el(depth, name, [], String(value));
+      case 'boolean':
+        return el(depth, name, [], value ? 'true' : 'false');
+      case 'term':
+      case 'local':
+        return el(depth, name, refAttrs(value));
+      case 'link': {
+        const href = (value as Json)['href'];
+        const target = prop.inline && typeof href === 'string' ? this.options.resolve?.(href) : undefined;
+        if (target && !this.ids.has(target.id)) return el(depth, name, [], [this.feature(target, d)]);
+        return el(depth, name, refAttrs(value));
+      }
+      case 'category': {
+        const v = value as Json;
+        const parts: string[] = [];
+        if (v['href']) parts.push(el(d + 1, 'swe:identifier', [], String(v['href'])));
+        if (v['title']) parts.push(el(d + 1, 'swe:label', [], String(v['title'])));
+        return el(depth, name, [], [el(d, 'swe:Category', [], parts)]);
+      }
+      case 'quantity': {
+        const v = value as Json;
+        return el(depth, name, [], [el(d, 'swe:Quantity', [], [
+          el(d + 1, 'swe:uom', [['code', String(v['uom'] ?? '1')]]),
+          el(d + 1, 'swe:value', [], num(v['value'])),
+        ])]);
+      }
+      case 'range':
+      case 'gsmlRange': {
+        const v = value as Json;
+        const parts = [
+          el(d + 1, 'swe:uom', [['code', String(v['uom'] ?? '1')]]),
+          el(d + 1, 'swe:value', [], `${num(v['min'])} ${num(v['max'])}`),
+        ];
+        if (prop.kind === 'range') return el(depth, name, [], [el(d, 'swe:QuantityRange', [], parts)]);
+        parts.push(el(d + 1, 'gsmlb:lowerValue', [], num(v['min'])), el(d + 1, 'gsmlb:upperValue', [], num(v['max'])));
+        return el(depth, name, [], [el(d, 'gsmlb:GSML_QuantityRange', [], parts)]);
+      }
+      case 'instant':
+        if (value === null) return el(depth, name, [['xsi:nil', 'true'], ['nilReason', 'unknown']]);
+        return el(depth, name, [], [el(d, 'gml:TimeInstant', [['gml:id', this.newId(context.idBase, prop.key)]], [
+          el(d + 1, 'gml:timePosition', [], String(value)),
+        ])]);
+      case 'period': {
+        const v = value as Json;
+        return el(depth, name, [], [el(d, 'gml:TimePeriod', [['gml:id', this.newId(context.idBase, prop.key)]], [
+          position(d + 1, 'gml:beginPosition', v['begin']),
+          position(d + 1, 'gml:endPosition', v['end']),
+        ])]);
+      }
+      case 'citation':
+        return el(depth, name, [], [el(d, 'cit:CI_Citation', [], [
+          el(d + 1, 'cit:title', [], [el(d + 2, 'gco:CharacterString', [], String((value as Json)['title'] ?? ''))]),
+        ])]);
+      case 'object': {
+        const v = value as Json;
+        const classes = prop.classes ?? [];
+        const className = classes.length > 1 ? String(v['class']) : classes[0];
+        const def = CLASSES[className];
+        if (!def) throw new Error(`${prop.key}: unknown class ${className}`);
+        return el(depth, name, [], [this.object(def, v, d, context)]);
+      }
+    }
+  }
 
-  const mf = path(mo, 'gsmlb:occurrence', 'gsmlb:MappedFeature');
-  return {
-    kind: 'MineralOccurrence',
-    gmlId: gmlId(mo),
-    identifier: txt(path(mo, 'gml:identifier')),
-    name: txt(path(mo, 'gml:name')) ?? gmlId(mo),
-    lonLat: lonLat(path(mf, 'gsmlb:shape')),
-    type: ref(path(mo, 'er:type')),
-    depositModel: ref(path(mo, 'er:classification', 'er:MineralDepositModel', 'er:mineralDepositType')),
-    observationMethod: categoryLabel(path(mf, 'gsmlb:observationMethod')),
-    positionalAccuracy: qty(path(mf, 'gsmlb:positionalAccuracy')),
-    expression: children(mo, 'er', 'expression').map(categoryLabel).filter((x): x is string => !!x),
-    form: children(mo, 'er', 'form').map(categoryLabel).filter((x): x is string => !!x),
-    shape: children(mo, 'er', 'shape').map(categoryLabel).filter((x): x is string => !!x),
-    parent: ref(path(mo, 'er:parent')),
-    citations: all(mo, 'er:sourceReference', 'cit:CI_Citation', 'cit:title', 'gco:CharacterString')
-      .map(txt).filter((x): x is string => !!x),
-    commodities,
-    estimates,
-    composition,
-    exploration,
-    resourceExtraction: children(mo, 'er', 'resourceExtraction')
-      .map((e) => e.getAttributeNS(NS.xlink, 'href') ?? '').filter((x) => !!x),
-  };
+  private point(depth: number, context: Context): string {
+    if (!context.coordinates) throw new Error(`${context.identifier}: a location needs the feature's geometry`);
+    const [lon, lat] = context.coordinates;
+    return el(depth, 'gml:Point', [['gml:id', this.newId(context.idBase, 'shape')], ['srsName', SRS_NAME], ['srsDimension', 2]], [
+      el(depth + 1, 'gml:pos', [], `${num(lon)} ${num(lat)}`),
+    ]);
+  }
+
+  /** A document-unique gml:id derived from an ancestor's id. */
+  private newId(base: string, key: string): string {
+    let id = `${base}.${key}`;
+    for (let n = 2; this.ids.has(id); n++) id = `${base}.${key}${n}`;
+    this.ids.add(id);
+    return id;
+  }
 }
 
-function parseMine(mine: Element): MineInfo {
-  const occ = path(mine, 'er:occurrence', 'er:MiningFeatureOccurrence');
-  const activities: ActivityInfo[] = all(mine, 'er:relatedActivity', 'er:MiningActivity').map((a) => ({
-    identifier: txt(path(a, 'gml:identifier')),
-    ...period(path(a, 'er:activityDuration')),
-    miningType: ref(path(a, 'er:miningType')),
-    oreProcessed: qty(path(a, 'er:oreProcessed')),
-    products: all(a, 'er:producedMaterial', 'er:Product').map((p) => ({
-      product: ref(path(p, 'er:product')),
-      production: qty(path(p, 'er:production')),
-      grades: all(p, 'er:productMeasure', 'er:ProductCommodityMeasure').map((m) => {
-        const src = ref(path(m, 'er:sourceCommodity'));
-        return { commodity: src?.title ?? lastSegment(src?.href) ?? '?', grade: qty(path(m, 'er:grade')) };
-      }),
-    })),
-    waste: all(a, 'er:producedWaste', 'er:MiningWaste').map((w) => ({
-      type: ref(path(w, 'er:wasteType')),
-      storage: ref(path(w, 'er:storageType')),
-      impact: ref(path(w, 'er:environmentalImpact')),
-    })),
-  }));
-  return {
-    kind: 'Mine',
-    gmlId: gmlId(mine),
-    identifier: txt(path(mine, 'gml:identifier')),
-    name: txt(path(mine, 'gml:name')) ?? gmlId(mine),
-    lonLat: lonLat(path(occ, 'er:shape')),
-    names: all(mine, 'er:mineName', 'er:MineName').map((n) => ({
-      name: txt(path(n, 'er:mineName')) ?? '',
-      preferred: txt(path(n, 'er:isPreferred')) === 'true',
-    })),
-    statuses: all(mine, 'er:status', 'er:MineStatus').map((s) => ({
-      status: ref(path(s, 'er:status')),
-      startDate: txt(path(s, 'er:startDate', 'gml:TimeInstant', 'gml:timePosition')),
-      endDate: txt(path(s, 'er:endDate', 'gml:TimeInstant', 'gml:timePosition')),
-    })),
-    relatedMines: children(mine, 'er', 'relatedMine').map(ref).filter((r): r is Ref => !!r),
-    activities,
-    observationMethod: categoryLabel(path(occ, 'er:observationMethod')),
-    positionalAccuracy: qty(path(occ, 'er:positionalAccuracy')),
-  };
+function refAttrs(value: unknown): Attr[] {
+  const v = value as Json;
+  return [['xlink:href', v['href'] as string | undefined], ['xlink:title', v['title'] as string | undefined]];
 }
 
-function lastSegment(href?: string): string | undefined {
-  return href?.split('/').filter(Boolean).pop();
+/** gml:TimePosition: a date, or an indeterminate position (null → unknown, "now" → now). */
+function position(depth: number, name: string, value: unknown): string {
+  if (value === null || value === undefined) return el(depth, name, [['indeterminatePosition', 'unknown']]);
+  if (value === 'now') return el(depth, name, [['indeterminatePosition', 'now']]);
+  return el(depth, name, [], String(value));
+}
+
+function num(value: unknown): string {
+  const n = Number(value);
+  return Number.isFinite(n) ? String(n) : '';
+}
+
+function el(depth: number, name: string, attrs: Attr[], content?: string | string[]): string {
+  const pad = '  '.repeat(depth);
+  const a = attrs
+    .filter(([, v]) => v !== undefined && v !== '')
+    .map(([k, v]) => ` ${k}="${escape(String(v))}"`)
+    .join('');
+  if (content === undefined || (Array.isArray(content) && content.length === 0)) return `${pad}<${name}${a}/>`;
+  if (typeof content === 'string') return `${pad}<${name}${a}>${escape(content)}</${name}>`;
+  return `${pad}<${name}${a}>\n${content.join('\n')}\n${pad}</${name}>`;
+}
+
+function escape(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }

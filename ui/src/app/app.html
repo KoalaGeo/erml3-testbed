@@ -6,42 +6,47 @@
 
 <nav class="menubar" aria-label="Main">
   <div class="menu-left">
-    <button type="button" [class.active]="state.leftPane() === 'layers'" [attr.aria-pressed]="state.leftPane() === 'layers'"
-            (click)="state.toggleLeft('layers')">Layers</button>
-    <button type="button" [class.active]="state.leftPane() === 'about'" [attr.aria-pressed]="state.leftPane() === 'about'"
-            (click)="state.toggleLeft('about')">About</button>
+    @for (m of menu; track m.key) {
+      <button type="button" [class.active]="state.leftPane() === m.key" [attr.aria-pressed]="state.leftPane() === m.key"
+              (click)="state.toggleLeft(m.key)">{{ m.title }}</button>
+    }
   </div>
   <div class="menu-right">
+    @if (state.selected()) {
+      <button type="button" [class.active]="state.rightPane() === 'info'" (click)="state.toggleRight('info')">Feature</button>
+    }
     <button type="button" [class.active]="state.rightPane() === 'search'" [attr.aria-pressed]="state.rightPane() === 'search'"
-            (click)="state.toggleSearch()">Search</button>
+            (click)="state.toggleRight('search')">Search</button>
   </div>
 </nav>
 
-@if (data.snapshot.value()?.manifest; as manifest) {
-  @if (manifest.sample || manifest.partial) {
-    <div class="notice" role="note">
-      @if (manifest.sample) {
-        <strong>Sample data.</strong> This is the synthetic fixture from <code>tools/fixtures</code>, not the published
-        ERML 3.0 dataset. Run <code>tools/export_static.py</code> against GeoServer to publish the full snapshot.
-      } @else {
-        <strong>Partial snapshot.</strong> Exported with <code>--max-features</code>; some features and children are missing.
-      }
-    </div>
-  }
+@if (notice()) {
+  <div class="notice" role="note">
+    <strong>Synthetic data.</strong> Every feature is invented for this test bed (identifiers under <code>example.org</code>);
+    every vocabulary term is real (CGI, EarthResourceML and the ICS chart).
+    <button type="button" class="btn small" (click)="notice.set(false)" aria-label="Dismiss">×</button>
+  </div>
 }
 
 <main class="body" [class.left-open]="state.leftPane()" [class.right-open]="state.rightPane()">
   @if (state.leftPane()) {
     <aside class="pane left">
       @switch (state.leftPane()) {
-        @case ('layers') { <app-layers-panel /> }
+        @case ('explore') { <app-explore-panel /> }
+        @case ('model') { <app-model-panel /> }
+        @case ('vocab') { <app-vocab-panel /> }
         @case ('about') { <app-about-panel /> }
       }
     </aside>
   }
 
   <section class="map-area">
-    <app-map-view />
+    <div class="map-wrap"><app-map-view /></div>
+    @if (state.timeline()) {
+      <app-time-chart class="strip-wrap" />
+    } @else {
+      <button type="button" class="btn strip-open" (click)="state.timeline.set(true)">▴ ICS chart</button>
+    }
   </section>
 
   @if (state.rightPane()) {
@@ -55,6 +60,7 @@
 </main>
 
 <footer class="footer">
+  <span class="foot-note">ERML 3.0 JSON → GML in the browser · CGI vocabularies · ICS chart</span>
   <a class="powered" href="https://earthresourceml.org/" target="_blank" rel="noopener noreferrer"
      title="EarthResourceML website (opens in a new tab)">
     <span>Powered by</span>

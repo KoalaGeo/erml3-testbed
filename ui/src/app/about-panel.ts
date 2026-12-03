@@ -1,100 +1,75 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 
-import { TYPE_LABELS } from './config';
+import { SCHEMA_PATH, TYPE_LABELS } from './config';
 import { DataService } from './data.service';
+import { DATA_FILES, FEATURE_TYPES, VOCABULARY_FILE } from './erml-schema';
 
+/** What the test bed is, how the standard is used, where the vocabularies come from, and downloads. */
 @Component({
   selector: 'app-about-panel',
-  imports: [DatePipe, DecimalPipe],
   template: `
-    <h2>About</h2>
-    <p>
-      A test bed for the <strong>EarthResourceML 3.0</strong> release candidate. GeoServer App-Schema
-      publishes ERML 3.0 from a small GeoPackage; this site is a static snapshot of that WFS 2.0 output,
-      drawn with MapLibre. Every detail you see is parsed from the ERML 3.0 GML document of the feature.
-    </p>
+    <h2>About the test bed</h2>
+    <p>A working example of the <a href="https://earthresourceml.org/" target="_blank" rel="noopener">EarthResourceML</a> 3.0
+      release candidate: a fully attributed set of mineral occurrences, mines, processing plants, their activities and
+      mineral systems, published as static files and read by this page. No server, database or API key is involved.</p>
 
-    <h3>Data</h3>
-    <p>
-      Mineral occurrences (including deposit zones), mines and mining activities published by the
-      Geoscience Australia EarthResource WFS (ERML 2.0, © Geoscience Australia, CC BY 4.0), remapped to
-      ERML 3.0. Reserves come from GA's <code>ama:ReservesAndResources</code>.
-    </p>
-    <p>
-      <strong>Synthetic content</strong> is added for parts of ERML 3.0 GA cannot supply: rock composition,
-      exploration history, mining type, product type, mining waste and processing plants. It is
-      invented test data, not GA data, and is tagged <span class="synthetic">synthetic</span> in the panel.
-    </p>
-    <p>
-      Identifiers are minted under <code>http://example.org/erml3-test/id/</code> so they are never
-      mistaken for GA records.
-    </p>
+    <h3>How the standard is used</h3>
+    <ol class="steps">
+      <li><strong>ERML JSON.</strong> One GeoJSON file per feature type; property names are the ERML element names, values are
+        typed (terms, quantities, ranges, periods, nested objects).</li>
+      <li><strong>ERML 3.0 GML.</strong> The page writes each feature as GML in the browser (open a feature, then <em>GML</em>).
+        Every feature validates against the ERML 3.0 XSDs in CI.</li>
+      <li><strong>Vocabularies.</strong> Every coded value is a URI: CGI and ERML vocabularies, the ICS chart (ages, colours,
+        12 languages, <span class="el">skos:exactMatch</span> to stratigraphy.org), and test bed vocabularies only where no
+        community one exists (tagged <span class="tag syn">synthetic</span>).</li>
+      <li><strong>Linked features.</strong> Deposits, mining activities, mines, plants and mineral systems refer to each other by
+        <span class="el">gml:identifier</span>, in both directions where ERML has an inverse property.</li>
+    </ol>
 
-    <h3>Snapshot</h3>
-    @if (data.snapshot.value(); as snapshot) {
-      @if (snapshot.manifest.sample) {
-        <p class="warn">This is the <strong>sample fixture</strong> (tools/fixtures), not the published dataset.</p>
-      }
-      <dl>
-        <dt>Exported</dt><dd>{{ snapshot.manifest.generated | date: 'medium' }}</dd>
-        @for (entry of counts(snapshot.manifest.layers); track entry.typeName) {
-          <dt>{{ entry.label }}</dt><dd>{{ entry.count | number }}</dd>
+    @if (stats(); as s) {
+      <h3>The dataset</h3>
+      <table class="grid">
+        @for (t of s.types; track t.type) {
+          <tr><td>{{ t.label }}</td><td class="mono">{{ t.count }}</td><td><a [href]="t.url" download>{{ t.file }}</a></td></tr>
         }
-      </dl>
-      <ul class="links">
-        <li><a [href]="data.url('manifest.json')" target="_blank" rel="noopener">manifest.json</a></li>
-        @for (entry of counts(snapshot.manifest.layers); track entry.typeName) {
-          <li><a [href]="data.url(entry.geojson)" target="_blank" rel="noopener">{{ entry.geojson }}</a></li>
+        <tr><td>Identified objects (gml:id)</td><td class="mono">{{ s.objects }}</td><td></td></tr>
+        <tr><td>Distinct vocabulary terms used</td><td class="mono">{{ s.terms }}</td><td><a [href]="vocabUrl" download>{{ vocabFile }}</a></td></tr>
+        <tr><td>ERML 3.0 schema</td><td></td><td><a [href]="schemaUrl" target="_blank" rel="noopener">earthresourceml.xsd</a></td></tr>
+      </table>
+
+      <h3>Sources and licences</h3>
+      <table class="grid">
+        @for (src of s.sources; track src.id) {
+          <tr>
+            <td><a [href]="src.url" target="_blank" rel="noopener">{{ src.title }}</a><br /><small class="muted">{{ src.publisher }}</small></td>
+            <td>{{ src.licence }}</td>
+            <td>@if (src.retrieved.startsWith('http')) { <a [href]="src.retrieved" target="_blank" rel="noopener">source</a> } @else { <code>{{ src.retrieved }}</code> }</td>
+          </tr>
         }
-        <li><a [href]="data.url(snapshot.manifest.schema)" target="_blank" rel="noopener">ERML 3.0 schema (as published)</a></li>
-      </ul>
-    } @else if (data.snapshot.isLoading()) {
-      <p>Loading…</p>
-    } @else {
-      <p>No snapshot loaded.</p>
+      </table>
     }
 
-    <h3>Using the map</h3>
-    <ul>
-      <li>Toggle layers and see legends under <em>Layers</em>.</li>
-      <li>Click a point to see its ERML 3.0 content on the right, and <em>View ERML 3.0 GML</em> for the document itself.</li>
-      <li>Use <em>Search</em> to find occurrences and mines by name.</li>
-      <li>Open a project to list its child deposits; <em>Toggle only these children</em> filters the map to them.</li>
-    </ul>
-
-    <h3>Live services</h3>
-    <p>
-      The snapshot has no WFS or WMS. Run GeoServer locally (see the repository README) for the live
-      WFS 2.0 and WMS endpoints the snapshot was taken from.
-    </p>
-    <ul class="links">
-      <li><a href="https://github.com/KoalaGeo/erml3-testbed" target="_blank" rel="noopener">Source and documentation</a></li>
-      <li><a href="https://earthresourceml.org/" target="_blank" rel="noopener">EarthResourceML</a></li>
-    </ul>
-  `,
-  styles: `
-    h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
-    h3 { margin: 1.1rem 0 0.4rem; font-size: 0.92rem; }
-    p, li { font-size: 0.86rem; line-height: 1.45; }
-    ul { padding-left: 1.1rem; margin: 0.3rem 0; }
-    code { font-size: 0.8rem; }
-    dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.7rem; margin: 0.3rem 0; font-size: 0.84rem; }
-    dt { color: var(--muted); }
-    dd { margin: 0; }
-    .warn { background: #fff4d6; border-left: 3px solid #e0a800; padding: 0.35rem 0.5rem; }
-    .synthetic { font-size: 0.7rem; padding: 0.05rem 0.3rem; border-radius: 3px; background: #ece3fb; color: #5b3a99; }
+    <h3>Honest data</h3>
+    <p class="note">Names, places, figures and identifiers (under <code>example.org</code>) are invented by
+      <code>tools/generate-data.mjs</code>. Vocabulary terms are real. Map tiles © OpenStreetMap contributors.</p>
   `,
 })
 export class AboutPanel {
-  protected readonly data = inject(DataService);
+  private readonly dataService = inject(DataService);
+  protected readonly vocabFile = VOCABULARY_FILE;
+  protected readonly vocabUrl = this.dataService.dataUrl(VOCABULARY_FILE);
+  protected readonly schemaUrl = this.dataService.url(SCHEMA_PATH);
 
-  protected counts(layers: Record<string, { geojson: string; count: number }>) {
-    return Object.entries(layers).map(([typeName, layer]) => ({
-      typeName,
-      label: TYPE_LABELS[typeName as keyof typeof TYPE_LABELS] ?? typeName,
-      count: layer.count,
-      geojson: layer.geojson,
-    }));
-  }
+  protected readonly stats = computed(() => {
+    const data = this.dataService.data();
+    if (!data) return null;
+    return {
+      types: FEATURE_TYPES.map((type) => ({
+        type, label: TYPE_LABELS[type], count: data.ofType(type).length, file: DATA_FILES[type], url: this.dataService.dataUrl(DATA_FILES[type]),
+      })),
+      objects: data.objects,
+      terms: data.usage.size,
+      sources: data.vocab.sources,
+    };
+  });
 }
