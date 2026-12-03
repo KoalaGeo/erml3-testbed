@@ -1,0 +1,28 @@
+{
+  "title": "ERML 3.0 Test Bed snapshot",
+  "generated": "2026-12-03T14:06:52Z",
+  "generator": "tools/export_static.py",
+  "sample": true,
+  "partial": false,
+  "source": {
+    "wfs": "http://127.0.0.1:8089/geoserver/ows",
+    "srsName": "EPSG:4283"
+  },
+  "layers": {
+    "er:MineralOccurrence": {
+      "geojson": "mineral-occurrences.geojson",
+      "count": 6,
+      "gml": "gml/MineralOccurrence/"
+    },
+    "er:Mine": {
+      "geojson": "mines.geojson",
+      "count": 2,
+      "gml": "gml/Mine/"
+    },
+    "er:MiningActivity": {
+      "geojson": "mining-activities.geojson",
+      "count": 1
+    }
+  },
+  "schema": "schemas/erml-3.0/earthresourceml.xsd"
+}

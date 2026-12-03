@@ -11,3 +11,7 @@ reference/schema-cache/
 
 .DS_Store
 .idea
+# Python bytecode (tools/)
+__pycache__/
+# Half-written snapshot left by an interrupted export (tools/export_static.py)
+ui/public/data.partial/

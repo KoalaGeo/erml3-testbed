@@ -1,0 +1,4 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","geometry":{"type":"Point","coordinates":[121.7101,-31.2602]},"properties":{"id":"mine.9100001","identifier":"http://example.org/erml3-test/id/mine/9100001","name":"Alpha Mine","status":"operating","names":["Lefroy Alpha Pit"]}},
+{"type":"Feature","geometry":{"type":"Point","coordinates":[118.63,-22.51]},"properties":{"id":"mine.9100002","identifier":"http://example.org/erml3-test/id/mine/9100002","name":"Echo Historic Workings","status":"historic"}}
+]}

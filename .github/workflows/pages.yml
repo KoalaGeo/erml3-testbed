@@ -1,0 +1,75 @@
+# Build the MapLibre UI with the committed snapshot (ui/public/data) and publish it to GitHub Pages.
+# Pull requests build and test only. See docs/5-technical/deployment.md.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  # never cancel a deployment part-way; superseded PR builds can go
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the snapshot export
+        run: python3 tools/test_export.py
+
+      - name: Check the snapshot
+        run: |
+          manifest=ui/public/data/manifest.json
+          if [ ! -f "$manifest" ]; then
+            echo "::warning::No snapshot in ui/public/data: the site will say so. Run tools/export_static.py and commit the result."
+          elif python3 -c "import json,sys; sys.exit(0 if json.load(open('$manifest'))['sample'] else 1)"; then
+            echo "::warning::ui/public/data is the sample fixture, not the published dataset. Run tools/export_static.py against GeoServer and commit the result."
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - run: npm ci
+        working-directory: ui
+
+      # Pages must be enabled with source "GitHub Actions" (Settings → Pages) for this to succeed.
+      - id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v6
+
+      # base_path is "/<repo>" on <owner>.github.io and "" on a custom domain
+      - name: Build
+        working-directory: ui
+        run: npx ng build --base-href "${BASE_PATH}/"
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ui/dist/erml-testbed/browser
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

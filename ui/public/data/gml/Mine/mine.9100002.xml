@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<wfs:FeatureCollection xmlns:er="http://xmlns.earthresourceml.org/EarthResource/3.0" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:wfs="http://www.opengis.net/wfs/2.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" numberMatched="1" numberReturned="1" timeStamp="2026-12-01T00:00:00.000Z" xsi:schemaLocation="http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://xmlns.earthresourceml.org/EarthResource/3.0 ../../schemas/erml-3.0/earthresourceml.xsd">
+  <wfs:member>
+    <er:Mine gml:id="mine.9100002">
+      <gml:identifier codeSpace="http://www.ietf.org/rfc/rfc2616">http://example.org/erml3-test/id/mine/9100002</gml:identifier>
+      <gml:name>Echo Historic Workings</gml:name>
+      <er:occurrence>
+        <er:MiningFeatureOccurrence gml:id="miningfeatureoccurrence.mine.9100002">
+          <er:specification xlink:href="http://example.org/erml3-test/id/mine/9100002" />
+          <er:shape>
+            <gml:Point gml:id="miningfeatureoccurrence.mine.9100002.shape" srsName="EPSG:4283" srsDimension="2">
+              <gml:pos>118.6300 -22.5100</gml:pos>
+            </gml:Point>
+          </er:shape>
+        </er:MiningFeatureOccurrence>
+      </er:occurrence>
+      <er:mineName>
+        <er:MineName>
+          <er:isPreferred>true</er:isPreferred>
+          <er:mineName>Echo Historic Workings</er:mineName>
+        </er:MineName>
+      </er:mineName>
+      <er:status>
+        <er:MineStatus>
+          <er:startDate xsi:nil="true" nilReason="unknown" />
+          <er:status xlink:href="http://resource.geosciml.org/classifier/cgi/mine-status/historic" xlink:title="historic" />
+        </er:MineStatus>
+      </er:status>
+      <er:relatedMine xlink:href="http://example.org/erml3-test/id/mine/9100001" xlink:title="Alpha Mine" />
+    </er:Mine>
+  </wfs:member>
+</wfs:FeatureCollection>

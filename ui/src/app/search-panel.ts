@@ -1,8 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 
-import { OVERLAY_LAYERS } from './config';
+import { OVERLAY_LAYERS, TYPE_LABELS, TypeName } from './config';
+import { DataService } from './data.service';
 import { StateService } from './state.service';
-import { WfsService } from './wfs.service';
 
 @Component({
   selector: 'app-search-panel',
@@ -13,13 +13,12 @@ import { WfsService } from './wfs.service';
              [value]="state.searchText()" (input)="state.searchText.set($any($event.target).value)" />
       <select aria-label="Feature type" [value]="scope()" (change)="scope.set($any($event.target).value)">
         <option value="all">All</option>
-        @for (t of types; track t.name) { <option [value]="t.name">{{ label(t.name) }}</option> }
+        @for (t of types; track t) { <option [value]="t">{{ labels[t] }}</option> }
       </select>
-      <button type="submit" [disabled]="busy() || !state.searchText().trim()">Search</button>
+      <button type="submit" [disabled]="!data.snapshot.hasValue() || !state.searchText().trim()">Search</button>
     </form>
 
-    @if (busy()) { <p class="status">Searching…</p> }
-    @if (error()) { <p class="status error">{{ error() }}</p> }
+    @if (data.snapshot.isLoading()) { <p class="status">Loading the snapshot…</p> }
 
     @if (state.searchResults(); as results) {
       @if (results.length === 0) {
@@ -27,13 +26,13 @@ import { WfsService } from './wfs.service';
       } @else {
         <p class="status">{{ results.length }} result{{ results.length === 1 ? '' : 's' }}</p>
         <ul class="results">
-          @for (hit of results; track hit.typeName + hit.gmlId) {
+          @for (hit of results; track hit.gmlId) {
             <li>
-              <button type="button" (click)="state.clickHits.set([]); state.select(hit, true)">
-                @if (hit.detail.kind === 'Mine') {
+              <button type="button" (click)="state.open(hit, { zoom: true })">
+                @if (hit.typeName === 'er:Mine') {
                   <span class="badge mine">Mine</span>
-                } @else if (hit.detail.kind === 'MineralOccurrence' && hit.detail.type) {
-                  <span class="badge">{{ hit.detail.type.title || hit.detail.type.href?.split('/').pop() }}</span>
+                } @else if (hit.type) {
+                  <span class="badge">{{ hit.type }}</span>
                 }
                 <span class="name">{{ hit.name }}</span>
               </button>
@@ -65,28 +64,15 @@ import { WfsService } from './wfs.service';
 })
 export class SearchPanel {
   protected readonly state = inject(StateService);
-  private readonly wfs = inject(WfsService);
-  protected readonly types = OVERLAY_LAYERS.filter((l) => l.queryable);
-  protected readonly scope = signal<string>('all');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly data = inject(DataService);
+  protected readonly types = OVERLAY_LAYERS.filter((l) => l.queryable).map((l) => l.typeName).reverse();
+  protected readonly labels = TYPE_LABELS;
+  protected readonly scope = signal<TypeName | 'all'>('all');
 
-  protected label(typeName: string): string {
-    return typeName === 'er:Mine' ? 'Mine' : typeName === 'er:MineralOccurrence' ? 'Mineral occurrence' : typeName;
-  }
-
-  protected async run(): Promise<void> {
+  protected run(): void {
     const text = this.state.searchText().trim();
     if (!text) return;
-    const types = this.scope() === 'all' ? this.types.map((t) => t.name) : [this.scope()];
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      this.state.searchResults.set(await this.wfs.search(text, types));
-    } catch (e) {
-      this.error.set(e instanceof Error ? e.message : String(e));
-    } finally {
-      this.busy.set(false);
-    }
+    const scope = this.scope();
+    this.state.searchResults.set(this.data.search(text, scope === 'all' ? this.types : [scope]));
   }
 }

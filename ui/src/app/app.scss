@@ -1,11 +1,12 @@
 :host {
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
   height: 100vh;
   overflow: hidden;
 }
 
 .banner {
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -25,6 +26,7 @@
 }
 
 .menubar {
+  grid-row: 2;
   display: flex;
   justify-content: space-between;
   background: linear-gradient(90deg, var(--cgi-indigo), var(--cgi-purple));
@@ -47,6 +49,7 @@
 }
 
 .body {
+  grid-row: 4;  /* explicit rows: the notice (row 3) is optional */
   display: grid;
   grid-template-columns: 0 1fr 0;
   min-height: 0;
@@ -67,6 +70,7 @@
 }
 
 .footer {
+  grid-row: 5;
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -87,4 +91,14 @@
     &:hover { opacity: 1; }
     &:focus-visible { outline: 2px solid var(--cgi-cream); outline-offset: 3px; border-radius: 2px; }
   }
+}
+
+.notice {
+  grid-row: 3;
+  background: #fff4d6;
+  border-bottom: 1px solid #f0d58a;
+  color: #4a3b00;
+  font-size: 0.82rem;
+  padding: 0.35rem 1rem;
+  code { font-size: 0.78rem; }
 }

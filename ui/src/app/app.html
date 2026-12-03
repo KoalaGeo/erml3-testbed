@@ -17,6 +17,19 @@
   </div>
 </nav>
 
+@if (data.snapshot.value()?.manifest; as manifest) {
+  @if (manifest.sample || manifest.partial) {
+    <div class="notice" role="note">
+      @if (manifest.sample) {
+        <strong>Sample data.</strong> This is the synthetic fixture from <code>tools/fixtures</code>, not the published
+        ERML 3.0 dataset. Run <code>tools/export_static.py</code> against GeoServer to publish the full snapshot.
+      } @else {
+        <strong>Partial snapshot.</strong> Exported with <code>--max-features</code>; some features and children are missing.
+      }
+    </div>
+  }
+}
+
 <main class="body" [class.left-open]="state.leftPane()" [class.right-open]="state.rightPane()">
   @if (state.leftPane()) {
     <aside class="pane left">
