@@ -1,0 +1,50 @@
+<header class="banner">
+  <img class="cgi" src="cgi-banner.png"
+       alt="IUGS CGI: Commission for the Management and Application of Geoscience Information" />
+  <h1>ERML 3.0 Test Bed</h1>
+</header>
+
+<nav class="menubar" aria-label="Main">
+  <div class="menu-left">
+    <button type="button" [class.active]="state.leftPane() === 'layers'" [attr.aria-pressed]="state.leftPane() === 'layers'"
+            (click)="state.toggleLeft('layers')">Layers</button>
+    <button type="button" [class.active]="state.leftPane() === 'about'" [attr.aria-pressed]="state.leftPane() === 'about'"
+            (click)="state.toggleLeft('about')">About</button>
+  </div>
+  <div class="menu-right">
+    <button type="button" [class.active]="state.rightPane() === 'search'" [attr.aria-pressed]="state.rightPane() === 'search'"
+            (click)="state.toggleSearch()">Search</button>
+  </div>
+</nav>
+
+<main class="body" [class.left-open]="state.leftPane()" [class.right-open]="state.rightPane()">
+  @if (state.leftPane()) {
+    <aside class="pane left">
+      @switch (state.leftPane()) {
+        @case ('layers') { <app-layers-panel /> }
+        @case ('about') { <app-about-panel /> }
+      }
+    </aside>
+  }
+
+  <section class="map-area">
+    <app-map-view />
+  </section>
+
+  @if (state.rightPane()) {
+    <aside class="pane right">
+      @switch (state.rightPane()) {
+        @case ('search') { <app-search-panel /> }
+        @case ('info') { <app-info-panel /> }
+      }
+    </aside>
+  }
+</main>
+
+<footer class="footer">
+  <a class="powered" href="https://earthresourceml.org/" target="_blank" rel="noopener noreferrer"
+     title="EarthResourceML website (opens in a new tab)">
+    <span>Powered by</span>
+    <img src="erml-logo-white.png" alt="EarthResourceML" />
+  </a>
+</footer>

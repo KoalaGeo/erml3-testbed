@@ -1,0 +1,90 @@
+:host {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  /* the CGI artwork fades to white at both ends, so a white banner continues it seamlessly */
+  background: #fff;
+  padding-right: 1.4rem;
+  overflow: hidden;
+  .cgi { display: block; height: var(--banner-h); width: auto; max-width: 62vw; object-fit: cover; object-position: left; }
+  h1 {
+    margin: 0 0 0 auto;
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--cgi-indigo);
+    white-space: nowrap;
+  }
+}
+
+.menubar {
+  display: flex;
+  justify-content: space-between;
+  background: linear-gradient(90deg, var(--cgi-indigo), var(--cgi-purple));
+  padding: 0 0.6rem;
+
+  > div { display: flex; }
+  button {
+    font: inherit;
+    font-size: 0.92rem;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--menu-fg);
+    padding: 0.55rem 0.9rem 0.45rem;
+    cursor: pointer;
+    &:hover { background: rgba(255, 255, 255, 0.12); }
+    &.active { border-bottom-color: var(--cgi-cream); font-weight: 600; }
+    &:focus-visible { outline: 2px solid var(--cgi-cream); outline-offset: -2px; }
+  }
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 0 1fr 0;
+  min-height: 0;
+  &.left-open { grid-template-columns: var(--left-w) 1fr 0; }
+  &.right-open { grid-template-columns: 0 1fr var(--right-w); }
+  &.left-open.right-open { grid-template-columns: var(--left-w) 1fr var(--right-w); }
+}
+
+.map-area { grid-column: 2; position: relative; min-width: 0; min-height: 0; }
+
+.pane {
+  overflow-y: auto;
+  padding: 0.9rem 1rem;
+  background: var(--pane-bg);
+  min-height: 0;
+  &.left { grid-column: 1; border-right: 1px solid var(--line-strong); }
+  &.right { grid-column: 3; border-left: 1px solid var(--line-strong); }
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.2rem 1rem;
+  background: var(--cgi-indigo);
+
+  .powered {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #fff;
+    text-decoration: none;
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    opacity: 0.9;
+    img { display: block; height: 22px; width: auto; }
+    &:hover { opacity: 1; }
+    &:focus-visible { outline: 2px solid var(--cgi-cream); outline-offset: 3px; border-radius: 2px; }
+  }
+}
