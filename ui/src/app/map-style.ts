@@ -4,7 +4,7 @@
  */
 import type { ExpressionSpecification, StyleSpecification } from 'maplibre-gl';
 
-import { BASEMAP, CGI_DEEP, CGI_PURPLE, GLYPHS_PATH, LABEL_FONT, STATUS_CLASSES, SymbolClass } from './config';
+import { BASEMAP, CGI_DEEP, CGI_PURPLE, GA_ATTRIBUTION, GLYPHS_PATH, LABEL_FONT, STATUS_CLASSES, SymbolClass } from './config';
 
 export const SOURCES = ['systems', 'chain', 'occurrences', 'orientation', 'mines', 'plants', 'links', 'link-points'] as const;
 export type SourceId = (typeof SOURCES)[number];
@@ -36,7 +36,8 @@ export function buildStyle(siteBase: string): StyleSpecification {
     glyphs: siteBase + GLYPHS_PATH,
     sources: {
       basemap: { type: 'raster', tiles: BASEMAP.tiles, tileSize: 256, maxzoom: BASEMAP.maxzoom, attribution: BASEMAP.attribution },
-      ...Object.fromEntries(SOURCES.map((id) => [id, { ...empty }])),
+      // the GA credit rides on the occurrences source, which is always present
+      ...Object.fromEntries(SOURCES.map((id) => [id, id === 'occurrences' ? { ...empty, attribution: GA_ATTRIBUTION } : { ...empty }])),
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#f4f1ea' } },

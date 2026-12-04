@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **status** | ✅ complete |
-| **updated** | 2026-12-03 |
+| **updated** | 2026-12-04 |
 
 > Every scheme and term behind the data's coded values, with where each term is used. Opens from
 > the menu or from any term chip.
@@ -23,7 +23,7 @@ labels in any language.
 |---------|---------|
 | Title | Label in the chosen language, ICS colour swatch |
 | URI | The term's URI, linked |
-| Scheme | Title, `synthetic` tag for test bed schemes, publisher and licence |
+| Scheme | Title, a tag for test bed schemes ("test bed vocabulary", or "GA classes, test bed URIs" for the deposit classification), publisher and licence |
 | Definition | `skos:definition` |
 | ICS | Rank, begin and end in Ma with uncertainty, colour |
 | `skos:exactMatch` | stratigraphy.org URI for ICS units |

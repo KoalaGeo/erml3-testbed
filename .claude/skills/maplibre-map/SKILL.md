@@ -23,7 +23,7 @@ is derived from the `Dataset` by `map-data.ts` each time the filters, colour mod
 
 | File | Role |
 |------|------|
-| `config.ts` | `OVERLAYS` (layer toggles), `COMMODITY_CLASSES`, `STATUS_CLASSES`, `OCCURRENCE_TYPE_CLASSES`, `MODEL_COLOURS`, `COLOUR_BY`, `BASEMAP`, `INITIAL_BOUNDS`, `CLICK_TOLERANCE_PX`, paths |
+| `config.ts` | `OVERLAYS` (layer toggles), `COMMODITY_CLASSES`, `STATUS_CLASSES`, `OCCURRENCE_TYPE_CLASSES`, `ENVIRONMENT_COLOURS`, `SOURCE_LABELS`, `GA_ATTRIBUTION`, `COLOUR_BY`, `BASEMAP`, `INITIAL_BOUNDS`, `CLICK_TOLERANCE_PX`, paths |
 | `map-data.ts` | `occurrences()`, `miningFeatures()`, `orientations()`, `systems()` (footprints), `chain()`, `selectionLinks()`; `occurrenceColour()` and `legend()` for the colour modes |
 | `map-style.ts` | `SOURCES`, `OVERLAY_LAYERS` (overlay key → layer ids), `CLICKABLE`, `buildStyle(siteBase)`, `icons()` |
 | `map-view.ts` | Map creation, worker URL, `sourceData` computed → `setData` only for changed sources, visibility effects, hover tooltip, `query()`/`identify()` |
@@ -43,12 +43,13 @@ Colour modes (`ColourBy`):
 |------|-------------|
 | `commodity` | first-ranked commodity slug → `COMMODITY_CLASSES` |
 | `age` | the ICS unit of the mineralisation event → its official chart colour (`vocabularies.json`) |
-| `model` | deposit type group → `MODEL_COLOURS` |
+| `model` | deposit type → its top `skos:broader` ancestor, the GA deposit environment (`environmentOf()`) → `ENVIRONMENT_COLOURS` |
 | `type` | occurrence type → `OCCURRENCE_TYPE_CLASSES` (also sets the radius) |
 
 ## Rules
 
 1. No external style JSON, no API keys, no glyph or sprite servers. Basemap is OSM raster tiles.
+   The occurrences source carries `GA_ATTRIBUTION`, so the map credits GA; keep it when changing sources.
 2. A new layer: add the overlay to `OVERLAYS`, its layers to `OVERLAY_LAYERS` and `buildStyle()`,
    a source to `SOURCES` if needed, and a builder in `map-data.ts` wired into `sourceData`.
 3. Icons are canvas images from `icons()`, added with `addImage(..., { pixelRatio: 2 })`.

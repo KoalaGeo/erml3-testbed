@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **status** | current |
-| **updated** | 2026-12-03 |
+| **updated** | 2026-12-04 |
 
 > Gaps in the model and vocabularies the test bed works around, and limits of the implementation.
 
@@ -13,10 +13,26 @@
 
 | Issue | Workaround |
 |-------|------------|
-| No CGI vocabulary for `er:commodityImportance`, `er:mineralDepositType`, `er:associationType`, `er:wasteType`, `er:product` | Test bed schemes under `example.org`, tagged `synthetic` ([vocabularies.md](../2-specification/vocabularies.md)) |
+| No CGI vocabulary for `er:commodityImportance`, `er:associationType`, `er:wasteType`, `er:product`, or for the relationship and roles of `gsmle:GeologicFeatureRelation` | Test bed schemes under `example.org`, drawn with dashed chips ([vocabularies.md](../2-specification/vocabularies.md)) |
+| No published vocabulary for `er:mineralDepositType` | GA's deposit classification (eCat 149917, Appendix C), with URIs minted under `example.org`; a GA-published scheme would replace them |
+| ERML 3.0 has no property for a mineral occurrence's host unit or province | `gsmlb:relatedFeature` with `gsmle:GeologicFeatureRelation` from the GeoSciML 4.1 Extension; GML validation imports the Extension schema |
 | `er:commodityOfInterest` on a waste measure must point at an `er:Commodity` by `gml:id`, which lives in another feature (the deposit) | A `local` reference `"<identifier>#<gml:id>"`; the GML writes it as `xlink:href` |
 | The ICS chart's plain Turtle (`chart.ttl`) lacks labels for some units (for example Lower Jurassic) | Read `chart.vocpub.ttl`, with `altLabel` as a fallback |
 | Both directions of ERML associations are separate properties | The data records both; `check-data.mjs` checks they agree |
+
+## Mapping GA data
+
+| Issue | Workaround |
+|-------|------------|
+| `er:composition` is required, but some deposits list no host rock | `xsi:nil`, `nilReason="missing"` (8 features) |
+| GA ERML 2.0 mining activities start on 1900-01-01 when the start is unknown | Read as unknown: `begin` is `null`, and the name says "to <year>" |
+| `ama:ReservesAndResources` reports some statements under S-K 1300 (US SEC), which CGI's classification methods lack | Mapped to CGI `sec-guide`, the closest term |
+| GA plant status "planned" has no CGI mine status | Mapped to `feasibility` |
+| `er:MiningWasteMeasure` requires `er:measureDetails`, which names a commodity, but GA gives a volume and not always a commodity | The commodity the waste record names, if the deposit has it, else the deposit's first commodity; waste with no volume gets no amount. Classified `non-compliant-resource-estimate` |
+| A deposit missing from GA's ERML 2.0 service has no `er:type` | Typed `deposit`: the compilation lists major deposits only |
+| Xenotime (in 6 estimates) has no CGI commodity term; one record uses the symbol `H` | Those estimate lines are left out; the generator reports them |
+| `vocabs.ga.gov.au` is not reachable from the build environment | GA location method labels come from the ERML 2.0 service's `xlink:title`s; the concepts have no definitions |
+| 51 compilation deposits have no commodity, 21 GA mining activities point at a deposit or mine outside the dataset, 4 plants are fed by no mine in it | Left out; the generator prints them on every run |
 
 ## Implementation
 
@@ -25,4 +41,6 @@
 | Map label glyphs cover Latin ranges only (0–511, 8192–8447) | Feature names are Latin; ICS labels in other scripts appear in SVG and HTML, not on the map |
 | `resource.geosciml.org` and `stratigraphy.org` may be unreachable from CI | Vocabularies come from pinned GitHub copies; term links in the UI still point at the canonical URIs |
 | Node type stripping needs Node 22.18+ | Older Node fails to import `erml-schema.ts` |
-| The schema crawl in `validate-gml.mjs` fetches 75 files on first run | Cached in `.cache/schemas` (and by `actions/cache` in CI) |
+| The schema crawl in `validate-gml.mjs` fetches 78 files on first run, including the GeoSciML Extension | Cached in `.cache/schemas` (and by `actions/cache` in CI) |
+| `mineral-occurrences.geojson` is 11.5 MiB (1.0 MB gzipped), because the GA records carry full descriptions and citations | Served gzipped by most hosts; see [deployment.md](deployment.md) |
+| Prettier has not been run over `ui/src` | Many files differ from `ui/.prettierrc`; reformat in a commit of its own |

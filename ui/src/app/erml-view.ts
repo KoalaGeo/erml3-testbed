@@ -91,10 +91,18 @@ export function commodities(mo: ErmlFeature): Json[] {
   return arr<Json>(props(mo)['commodityDescription']).slice().sort((a, b) => (a['commodityRank'] ?? 99) - (b['commodityRank'] ?? 99));
 }
 
-/** The geologic event the generator names "Mineralisation", else the youngest non-supergene event. */
+/**
+ * The mineralising event: GA's primary event (its description says so), else the event the
+ * generator names "Mineralisation", else the youngest event that is neither supergene nor the age
+ * of the host unit.
+ */
 export function mineralisation(mo: ErmlFeature): Json | undefined {
   const events = arr<Json>(props(mo)['geologicHistory']);
-  return events.find((e) => /mineral/i.test(e['name'] ?? '')) ?? events.filter((e) => !/supergene/i.test(e['name'] ?? '')).at(-1);
+  return (
+    events.find((e) => /^Primary event/.test(e['description'] ?? '')) ??
+    events.find((e) => /mineralisation/i.test(e['name'] ?? '')) ??
+    events.filter((e) => !/supergene/i.test(e['name'] ?? '') && !String(e['id'] ?? '').endsWith('.host')).at(-1)
+  );
 }
 
 /** Older and younger bounds of an event in Ma. */

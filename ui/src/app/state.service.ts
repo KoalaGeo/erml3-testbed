@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { ColourBy, OCCURRENCE_TYPE_CLASSES, OVERLAYS } from './config';
 import { DataService } from './data.service';
 import type { Summary } from './dataset';
+import type { Provenance } from './erml-schema';
 import { footprint } from './dataset';
 
 export type LeftPane = 'explore' | 'model' | 'vocab' | 'about' | null;
@@ -15,15 +16,20 @@ export interface Filters {
   commodity: string | null;
   /** ICS unit: mineralisation age overlaps it */
   age: string | null;
-  /** mineral deposit type (test bed vocabulary), or a group of them */
+  /** deposit type, group or environment (GA deposit classification) */
   model: string | null;
-  /** any vocabulary term: features that use it anywhere in their record */
+  /** any vocabulary term, or a geologic unit or province: features that use or point at it */
   term: string | null;
+  /** where the values come from: Geoscience Australia or synthetic; null for both */
+  source: Provenance | null;
   /** er:type slugs of mineral occurrences shown */
   kinds: string[];
 }
 
-const NO_FILTERS: Filters = { commodity: null, age: null, model: null, term: null, kinds: OCCURRENCE_TYPE_CLASSES.map((c) => c.key) };
+const NO_FILTERS: Filters = {
+  commodity: null, age: null, model: null, term: null, source: null,
+  kinds: OCCURRENCE_TYPE_CLASSES.map((c) => c.key),
+};
 
 /** Application state shared by the menu, panels and map (signals, so the zoneless app re-renders). */
 @Injectable({ providedIn: 'root' })
@@ -45,7 +51,7 @@ export class StateService {
   readonly filters = signal<Filters>(NO_FILTERS);
   readonly filtered = computed(() => {
     const f = this.filters();
-    return !!(f.commodity || f.age || f.model || f.term || f.kinds.length < NO_FILTERS.kinds.length);
+    return !!(f.commodity || f.age || f.model || f.term || f.source || f.kinds.length < NO_FILTERS.kinds.length);
   });
 
   /** gml:identifier of the feature in the information pane, and the trail that led to it */
@@ -80,6 +86,7 @@ export class StateService {
 
     for (const s of data.summaries.values()) {
       if (s.type === 'er:MineralSystem') continue;
+      if (f.source && s.provenance !== f.source) continue;
       if (s.type === 'er:MineralOccurrence' && !kinds.has(s.kind ?? '')) continue;
       if (commodities && !s.commodities.some((c) => commodities.has(c))) continue;
       if (models && !s.models.some((m) => models.has(m))) continue;
@@ -93,6 +100,7 @@ export class StateService {
     // a mineral system shows while any of its resources does (or when it uses the term itself)
     for (const s of data.summaries.values()) {
       if (s.type !== 'er:MineralSystem') continue;
+      if (f.source && s.provenance !== f.source) continue;
       if (using?.has(s.identifier) || s.deposits.some((d) => out.has(d))) out.add(s.identifier);
     }
     return out;

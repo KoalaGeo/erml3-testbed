@@ -67,7 +67,8 @@ Status indicators: ✅ complete · 🔄 in progress · ⚠️ needs update · �
 1. Plain, direct sentences. Say what is true now; history only where it explains a choice.
 2. Tables for anything with more than two facts of the same shape.
 3. Name files and symbols in backticks; link docs relatively.
-4. Say the data is synthetic; never imply an agency published it.
+4. Say which values are Geoscience Australia data and which are synthetic; credit GA (© Commonwealth
+   of Australia, CC BY 4.0) and never present synthetic values, or the test bed's mapping, as GA's.
 5. Don't put personal names, emails or machine paths in docs.
 6. Change the `updated` date on every page you edit.
 7. Take counts from the data (`node` one-liners over `ui/public/data`), not from memory.

@@ -13,6 +13,10 @@ Sources (pinned to a commit so the output is reproducible):
   on Stratigraphy's chart repository: labels in many languages, boundary ages, ranks and the
   official colours.
 - tools/synthetic-vocabularies.json: terms the test bed invents where no vocabulary exists.
+- tools/ga/ (harvested by tools/harvest_ga.py): the deposit classification of GA's deposit
+  compilation (eCat 149917, Appendices A and C; URIs minted under example.org because GA does not
+  publish it as a vocabulary) and GA's location method terms with the labels its ERML 2.0 service
+  gives them.
 
 Standard library only. The Turtle reader handles the subset the ICS chart uses.
 """
@@ -23,6 +27,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -30,6 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'ui' / 'public' / 'data' / 'vocabularies.json'
 SYNTHETIC = ROOT / 'tools' / 'synthetic-vocabularies.json'
+GA = ROOT / 'tools' / 'ga'
 
 GA_COMMIT = 'a023e01ee64076f9db768ee32e4c20321c783d55'
 GA_BASE = f'https://raw.githubusercontent.com/GeoscienceAustralia/geosciml.org/{GA_COMMIT}/resource/static/vocabulary/'
@@ -75,6 +81,14 @@ SOURCES = [
         'publisher': 'International Commission on Stratigraphy',
         'url': 'https://stratigraphy.org/chart',
         'retrieved': f'https://github.com/i-c-stratigraphy/chart/tree/{ICS_COMMIT}',
+        'licence': 'CC BY 4.0',
+    },
+    {
+        'id': 'ga',
+        'title': 'Geoscience Australia deposit compilation and ERML 2.0 services',
+        'publisher': 'Geoscience Australia',
+        'url': 'https://pid.geoscience.gov.au/dataset/ga/149917',
+        'retrieved': 'tools/ga/ (harvested by tools/harvest_ga.py)',
         'licence': 'CC BY 4.0',
     },
     {
@@ -369,6 +383,83 @@ def read_synthetic(schemes: dict, concepts: dict) -> None:
             concepts[f"{base}{scheme['id']}/{c['slug']}"] = entry
 
 
+# ---------------------------------------------------------------- Geoscience Australia
+
+GA_CLASSIFICATION = 'http://example.org/erml3-test/vocab/deposit-classification'
+GA_LOCATION_METHOD = 'https://pid.geoscience.gov.au/def/voc/ga/LocationMethod'
+
+
+def slug(code, label: str) -> str:
+    """'10102', 'Fluvial placer tin ± niobium' → '10102-fluvial-placer-tin-niobium' (codes alone repeat in the source)."""
+    plain = unicodedata.normalize('NFKD', label).encode('ascii', 'ignore').decode().lower()
+    return f"{code}-{re.sub(r'[^a-z0-9]+', '-', plain).strip('-')}"
+
+
+def read_ga(schemes: dict, concepts: dict) -> None:
+    """Schemes from the harvested GA sources in tools/ga: the deposit classification of the compilation
+    (Appendix C, given test bed URIs because it has none) and GA's location methods (GA URIs, with the
+    labels the ERML 2.0 services publish)."""
+    records = json.loads((GA / 'classification.json').read_text('utf-8'))['records']
+    schemes[GA_CLASSIFICATION] = {
+        'title': 'Deposit classification (Geoscience Australia compilation)',
+        'description': 'Deposit environments, groups and types of Appendix C of "Geological setting, age and endowment of major '
+                       'Australian mineral deposits - a compilation (2024 update)" (eCat 149917). The classes are GA\'s; the URIs are '
+                       'minted by the test bed because the classification is not published as a vocabulary. Used by er:mineralDepositType.',
+        'source': 'ga', 'synthetic': True,
+    }
+    for r in records:
+        env = f"{GA_CLASSIFICATION}/{slug(r['DE_Code'], r['Deposit_Environment'])}"
+        group = f"{GA_CLASSIFICATION}/{slug(r['DG_Code'], r['Deposit_Group'])}"
+        concepts.setdefault(env, {'label': r['Deposit_Environment'], 'scheme': GA_CLASSIFICATION,
+                                  'definition': f"Deposit environment {r['DE_Code']} of the GA deposit classification."})
+        concepts.setdefault(group, {'label': r['Deposit_Group'], 'scheme': GA_CLASSIFICATION, 'broader': [env],
+                                    'definition': f"Deposit group {r['DG_Code']} of the GA deposit classification, in the environment {r['Deposit_Environment']}."})
+        concepts[f"{GA_CLASSIFICATION}/{slug(r['DT_Code'], r['Deposit_Type'])}"] = {
+            'label': r['Deposit_Type'], 'scheme': GA_CLASSIFICATION, 'broader': [group],
+            'definition': f"Deposit type {r['DT_Code']} of the GA deposit classification, in the group {r['Deposit_Group']} "
+                          f"({r['Deposit_Environment']}).",
+        }
+
+    # Appendix A also uses some types (and groups) that Appendix C words differently or leaves out: add
+    # them under their group, so every deposit's classification is a term.
+    labels = {(concepts[u]['label'], concepts[concepts[u]['broader'][0]]['label']): u
+              for u in concepts if u.startswith(GA_CLASSIFICATION + '/') and concepts[u].get('broader')}
+    environments = {c['label']: u for u, c in concepts.items() if u.startswith(GA_CLASSIFICATION + '/') and 'broader' not in c}
+    code = lambda uri: uri.rsplit('/', 1)[1].split('-', 1)[0]
+    for row in json.loads((GA / 'deposits.json').read_text('utf-8'))['records']:
+        slots = [('Principal deposit environment', 'Principal deposit group', 'Principal deposit type')]
+        slots += [(f'Deposit environment {n}', f'Deposit group {n}', f'Deposit type {n}') for n in (1, 2, 3)]
+        for e_key, g_key, t_key in slots:
+            env, group, kind = (' '.join(str(row.get(k) or '').split()) for k in (e_key, g_key, t_key))
+            if not kind or 'Unknown' in (env, group, kind) or (kind, group) in labels:
+                continue
+            group_uri = labels.get((group, env)) or next((u for (g, _), u in labels.items() if g == group and concepts[u]['broader'][0] in environments.values()), None)
+            if not group_uri:
+                env_uri = environments.get(env)
+                if not env_uri or not group:
+                    continue
+                group_uri = f"{GA_CLASSIFICATION}/{slug(code(env_uri), group)}"
+                concepts[group_uri] = {'label': group, 'scheme': GA_CLASSIFICATION, 'broader': [env_uri],
+                                       'definition': f'Deposit group used in Appendix A of the compilation (not listed in Appendix C), in the environment {env}.'}
+                labels[(group, env)] = group_uri
+            uri = f"{GA_CLASSIFICATION}/{slug(code(group_uri), kind)}"
+            concepts[uri] = {'label': kind, 'scheme': GA_CLASSIFICATION, 'broader': [group_uri],
+                             'definition': f"Deposit type used in Appendix A of the compilation (not listed in Appendix C), in the group {group}."}
+            labels[(kind, group)] = uri
+
+    schemes[GA_LOCATION_METHOD] = {
+        'title': 'Location method (Geoscience Australia)',
+        'description': 'How GA located a mine or mineral occurrence. GA URIs, with the labels published in the GA ERML 2.0 services '
+                       '(the vocabulary itself is at vocabs.ga.gov.au).',
+        'source': 'ga',
+    }
+    for name in ['mineral-occurrences.json', 'mines.json', 'mining-activities.json']:
+        for r in json.loads((GA / name).read_text('utf-8'))['records']:
+            method = r.get('locationMethod') or {}
+            if method.get('href', '').startswith(GA_LOCATION_METHOD + '/') and method.get('title'):
+                concepts[method['href']] = {'label': method['title'], 'scheme': GA_LOCATION_METHOD}
+
+
 # ---------------------------------------------------------------- main
 
 def build(cache: Path | None) -> dict:
@@ -381,6 +472,7 @@ def build(cache: Path | None) -> dict:
     if read_ics(fetch(ICS_URL, cache), schemes, concepts) < 100:
         raise SystemExit('ICS chart: too few units read; has the Turtle layout changed?')
     read_synthetic(schemes, concepts)
+    read_ga(schemes, concepts)
 
     # Drop concepts whose scheme is unknown or that never got a label, and dangling broader links.
     concepts = {u: c for u, c in concepts.items() if c.get('label') and c.get('scheme') in schemes}

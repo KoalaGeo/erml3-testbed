@@ -65,6 +65,7 @@ cite { font-style: italic; color: var(--muted); }
 .tag {
   font-size: 0.68rem; border-radius: 3px; padding: 0 0.3rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
   &.syn { color: var(--syn); border: 1px dashed var(--syn); }
+  &.ga { color: #14532d; border: 1px solid #4caf6a; background: #f0faf3; }
 }
 .badge {
   font-size: 0.75rem; font-weight: 600; border-radius: 10px; padding: 0.05rem 0.55rem; color: #fff; background: var(--cgi-purple);
@@ -288,3 +289,17 @@ svg.strip { display: block;
   padding: 0.3rem 0.55rem; cursor: pointer; font-size: 0.83rem; small { color: var(--muted); }
   &:hover { background: var(--hover); }
 }
+
+/* source filter: radios on one line */
+.seg { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; font-weight: normal;
+  .radio { margin: 0; align-items: center; small { display: inline; } }
+}
+/* links that leave the site */
+a.ext::after { content: " ↗"; font-size: 0.75em; }
+.rec-cite { display: block; }
+/* geologic units and provinces (gsmlb:relatedFeature), with lexicon details */
+.unit { border-left: 3px solid var(--line-strong); padding: 0.2rem 0 0.2rem 0.55rem; margin: 0.45rem 0; font-size: 0.85rem;
+  .unit-head { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: baseline; }
+  p { margin: 0.2rem 0; color: var(--muted); }
+}
+.desc { font-size: 0.86rem; line-height: 1.45; margin: 0.2rem 0 0.7rem; }

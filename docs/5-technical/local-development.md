@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **status** | current |
-| **updated** | 2026-12-03 |
+| **updated** | 2026-12-04 |
 
 > Clone, install, run. The dataset is committed, so the UI works straight away.
 
@@ -15,7 +15,7 @@
 |------|---------|-----|
 | Node.js | 22.18 or later (type stripping on by default) | UI, data tools |
 | npm | 11 | UI |
-| Python | 3.10+ | `tools/build_vocabularies.py` only |
+| Python | 3.10+ | `tools/build_vocabularies.py`, `tools/harvest_ga.py` |
 | xmllint (libxml2-utils) and curl | any | `tools/validate-gml.mjs` only |
 
 ## Run the UI
@@ -38,7 +38,7 @@ Serve `ui/dist/erml-testbed/browser` under `/erml3-testbed/` with any static ser
 ```bash
 node tools/check-data.mjs
 node tools/generate-data.mjs --check
-node tools/validate-gml.mjs               # first run fetches 75 schemas into .cache/schemas
+node tools/validate-gml.mjs               # first run fetches 78 schemas into .cache/schemas
 ```
 
 ## Layout

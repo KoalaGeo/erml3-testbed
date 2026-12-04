@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **status** | current |
-| **updated** | 2026-12-03 |
+| **updated** | 2026-12-04 |
 
 > The rules that keep the test bed honest about the standard it demonstrates.
 
@@ -25,9 +25,12 @@ The data's `title` must equal the vocabulary label (`tools/check-data.mjs`).
 
 ## 3. Honest data
 
-- Every feature is synthetic, and the site says so in a banner.
-- Identifiers are minted under `http://example.org/erml3-test/id/`.
-- Values from test bed vocabularies (no community vocabulary exists) are tagged `synthetic`.
+- Every feature is either GA data or synthetic, never both, and the site tags each one.
+- GA features carry only values GA publishes, cite the GA record, and credit GA under CC BY 4.0;
+  where GA has no value the property is left out, or nil where ERML requires it.
+- Identifiers are minted under `http://example.org/erml3-test/id/` (`.../id/ga/` for GA features).
+- Values from test bed vocabularies (no community vocabulary exists) are marked, and their chips
+  have a dashed border.
 - Model gaps and workarounds are written down ([known-issues.md](../5-technical/known-issues.md)).
 
 ## 4. No server

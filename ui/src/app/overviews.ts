@@ -42,6 +42,81 @@ export class FeatureLink {
   });
 }
 
+/**
+ * A gsmle:GeologicFeatureRelation: how the occurrence relates to a geologic unit or province, with
+ * the unit's lexicon entry (Australian Stratigraphic Units Database) when the page has one.
+ */
+@Component({
+  selector: 'app-unit-relation',
+  imports: [TermChip],
+  template: `
+    @let r = relation();
+    <div class="unit">
+      <div class="unit-head">
+        <app-term [ref]="r.relationship" />
+        <a class="ext" [href]="r.relatedFeature?.href" target="_blank" rel="noopener" [title]="r.relatedFeature?.href"><strong>{{ name() }}</strong></a>
+        @if (r.targetRole) { <app-term [ref]="r.targetRole" /> }
+        @if (others() > 1) {
+          <button type="button" class="btn small" (click)="showAll()" [title]="'Show the features related to ' + name()">{{ others() }} features</button>
+        }
+      </div>
+      @if (details() && unit(); as u) {
+        <p>
+          {{ u.rank }}@if (u.state) { · {{ u.state }} }@if (u.parents?.length) { · part of {{ u.parents!.join(', ') }} }
+          @if (u.olderAge) {
+            · <app-term [ref]="{ href: u.olderAge }" />@if (u.youngerAge && u.youngerAge !== u.olderAge) { → <app-term [ref]="{ href: u.youngerAge }" /> }
+          }
+          @if (u.olderMa !== undefined) { <span class="mono">{{ u.olderMa }}–{{ u.youngerMa }} Ma</span> }
+          @if (u.history) { <small title="Age as written in the Australian Stratigraphic Units Database">({{ u.history }})</small> }
+          @if (u.representativeLithology) { · <app-term [ref]="{ href: u.representativeLithology }" /> }
+        </p>
+        @if (u.description) { <p>{{ u.description }}</p> }
+      }
+    </div>
+  `,
+})
+export class UnitRelation {
+  readonly relation = input.required<Json>();
+  /** false when the same unit is already described above */
+  readonly details = input(true);
+  private readonly data = inject(DataService);
+  private readonly state = inject(StateService);
+  private readonly href = computed(() => this.relation()['relatedFeature']?.href as string);
+  protected readonly unit = computed(() => this.data.data()?.unit(this.href()));
+  protected readonly name = computed(() => this.unit()?.name ?? this.relation()['relatedFeature']?.title ?? this.href());
+  protected readonly others = computed(() => this.data.data()?.external.get(this.href())?.size ?? 0);
+
+  protected showAll(): void {
+    this.state.clearFilters();
+    this.state.setFilter('term', this.href());
+    this.state.leftPane.set('explore');
+  }
+}
+
+/** er:sourceReference (ISO 19115 CI_Citation): title, details and link. */
+@Component({
+  selector: 'app-sources',
+  template: `
+    @if (refs().length) {
+      <section class="sec">
+        <h3>Sources <span class="el">er:sourceReference → cit:CI_Citation</span></h3>
+        <ul class="plain">
+          @for (r of refs(); track $index) {
+            <li>
+              @if (r.onlineResource) { <a class="ext" [href]="r.onlineResource" target="_blank" rel="noopener"><cite>{{ r.title }}</cite></a> } @else { <cite>{{ r.title }}</cite> }
+              @if (r.otherCitationDetails) { <small class="muted"> {{ r.otherCitationDetails }}</small> }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  `,
+})
+export class Sources {
+  readonly feature = input.required<ErmlFeature>();
+  protected readonly refs = computed(() => arr<Json>(this.feature().properties['sourceReference'] as Json));
+}
+
 /** Products and waste of an er:ProductionActivity. */
 @Component({
   selector: 'app-production',
@@ -121,7 +196,7 @@ export class Production {
 
 @Component({
   selector: 'app-occurrence-overview',
-  imports: [TermChip, FeatureLink, AgeChart, EstimateChart, Timeline, Compass],
+  imports: [TermChip, FeatureLink, AgeChart, EstimateChart, Timeline, Compass, UnitRelation],
   template: `
     @let p = props();
     <div class="facts">
@@ -156,6 +231,13 @@ export class Production {
       </table>
     </section>
 
+    @if (relations().length) {
+      <section class="sec">
+        <h3>Geologic setting <span class="el">gsmlb:relatedFeature → gsmle:GeologicFeatureRelation</span></h3>
+        @for (r of relations(); track $index) { <app-unit-relation [relation]="r" [details]="firstOf(r, $index)" /> }
+      </section>
+    }
+
     <section class="sec">
       <h3>Geologic history <span class="el">gsmlb:geologicHistory → gsmlb:GeologicEvent</span></h3>
       <app-age-chart [events]="events()" />
@@ -164,6 +246,7 @@ export class Production {
           <strong>{{ e.name }}</strong>
           <app-term [ref]="e.olderNamedAge" />@if (e.youngerNamedAge?.href !== e.olderNamedAge?.href) { → <app-term [ref]="e.youngerNamedAge" /> }
           <div>@for (t of arr(e.eventProcess); track $index) { <app-term [ref]="t" /> } @for (t of arr(e.eventEnvironment); track $index) { <app-term [ref]="t" /> }</div>
+          @if (e.description) { <small class="muted">{{ e.description }}</small> }
         </div>
       }
     </section>
@@ -171,7 +254,11 @@ export class Production {
     @for (o of estimates(); track o.id) {
       <section class="sec">
         <h3>Ore estimate {{ o.date ?? '' }} <span class="el">er:oreEstimate → er:OreMeasureObservation</span></h3>
-        <p class="sub"><app-term [ref]="o.classificationMethod" /> @for (s of arr(o.sourceReference); track $index) { <cite>{{ s.title }}</cite> }</p>
+        <p class="sub"><app-term [ref]="o.classificationMethod" />
+          @for (s of arr(o.sourceReference); track $index) {
+            @if (s.onlineResource) { <a class="ext" [href]="s.onlineResource" target="_blank" rel="noopener"><cite>{{ s.title }}</cite></a> } @else { <cite>{{ s.title }}</cite> }
+          }
+        </p>
         <app-estimate-chart [observation]="o" />
       </section>
     }
@@ -179,9 +266,13 @@ export class Production {
     <section class="sec">
       <h3>Composition and form <span class="el">er:composition · er:form · er:shape · er:expression</span></h3>
       <div class="facts">
+        @if (p.composition === null) { <span>Composition</span><span class="muted mono" title="er:composition is required; the source gives no host rock">nil (missing)</span> }
         @for (c of arr(p.composition); track $index) {
           <span><app-term [ref]="c.earthResourceMaterialRole" /></span>
-          <span><app-term [ref]="c.material?.lithology" /> @if (c.proportion) { <span class="mono">{{ range(c.proportion) }}</span> }</span>
+          <span>
+            <app-term [ref]="c.material?.lithology" /> @if (c.proportion) { <span class="mono">{{ range(c.proportion) }}</span> }
+            @if (c.material?.description) { <small class="muted">{{ c.material.description }}</small> }
+          </span>
         }
         @if (arr(p.form).length) { <span>Form</span><span>@for (t of arr(p.form); track $index) { <app-term [ref]="t" /> }</span> }
         @if (arr(p.shape).length) { <span>Shape</span><span>@for (t of arr(p.shape); track $index) { <app-term [ref]="t" /> }</span> }
@@ -213,15 +304,17 @@ export class Production {
       </section>
     }
 
-    <section class="sec">
-      <h3>Exploration history <span class="el">er:explorationHistory → er:ExplorationActivity</span></h3>
-      <app-timeline [items]="exploration()" />
-      <ul class="plain">
-        @for (a of arr(p.explorationHistory); track a.id) {
-          <li><app-term [ref]="a.activityType" /> <span class="muted">{{ period(a.activityDuration) }}</span> → @for (r of arr(a.explorationResult); track $index) { <app-term [ref]="r" /> }</li>
-        }
-      </ul>
-    </section>
+    @if (exploration().length) {
+      <section class="sec">
+        <h3>Exploration history <span class="el">er:explorationHistory → er:ExplorationActivity</span></h3>
+        <app-timeline [items]="exploration()" />
+        <ul class="plain">
+          @for (a of arr(p.explorationHistory); track a.id) {
+            <li><app-term [ref]="a.activityType" /> <span class="muted">{{ period(a.activityDuration) }}</span> → @for (r of arr(a.explorationResult); track $index) { <app-term [ref]="r" /> }</li>
+          }
+        </ul>
+      </section>
+    }
 
     @if (arr(p.supergeneModification).length) {
       <section class="sec">
@@ -249,6 +342,10 @@ export class OccurrenceOverview {
   protected readonly models = computed(() => depositTypes(this.feature()));
   protected readonly commodities = computed(() => commodities(this.feature()));
   protected readonly events = computed(() => arr<Json>(this.props()['geologicHistory']));
+  protected readonly relations = computed(() => arr<Json>(this.props()['relatedFeature']));
+  protected firstOf(r: Json, index: number): boolean {
+    return this.relations().findIndex((o) => o['relatedFeature']?.href === r['relatedFeature']?.href) === index;
+  }
   protected readonly estimates = computed(() => estimates(this.feature()));
   protected readonly plane = computed(() => arr<Json>(this.props()['planarOrientation'])[0]);
   protected readonly line = computed(() => arr<Json>(this.props()['linearOrientation'])[0]);

@@ -41,11 +41,11 @@ jobs:
       - name: Install xmllint
         run: sudo apt-get update -q && sudo apt-get install -y -q libxml2-utils
 
-      # the OGC and ISO schemas the ERML XSDs import, fetched once
+      # the OGC and ISO schemas the ERML XSDs import (and the GeoSciML Extension), fetched once
       - uses: actions/cache@v4
         with:
           path: .cache/schemas
-          key: schemas-${{ hashFiles('ui/public/schemas/**/*.xsd') }}
+          key: schemas-${{ hashFiles('ui/public/schemas/**/*.xsd', 'tools/validate-gml.mjs') }}
 
       - name: Validate every feature as ERML 3.0 GML
         run: node tools/validate-gml.mjs

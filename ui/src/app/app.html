@@ -22,8 +22,9 @@
 
 @if (notice()) {
   <div class="notice" role="note">
-    <strong>Synthetic data.</strong> Every feature is invented for this test bed (identifiers under <code>example.org</code>);
-    every vocabulary term is real (CGI, EarthResourceML and the ICS chart).
+    <strong>Real and synthetic data.</strong> Most features are Geoscience Australia data mapped to ERML 3.0
+    (© Commonwealth of Australia, CC BY 4.0); the rest are invented to fill what GA leaves empty and are tagged
+    <span class="tag syn">synthetic</span>. Vocabulary terms are CGI, EarthResourceML and ICS, with a few test bed schemes.
     <button type="button" class="btn small" (click)="notice.set(false)" aria-label="Dismiss">×</button>
   </div>
 }

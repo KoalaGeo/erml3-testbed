@@ -1,13 +1,16 @@
 /**
  * The loaded dataset and the indexes the UI navigates by: features by identifier, links in both
- * directions, which features use which vocabulary term, property coverage per ERML class, and the
- * per-feature summaries the map and filters work from.
+ * directions, which features use which vocabulary term or point at which external feature (a
+ * geologic unit or province), property coverage per ERML class, and the per-feature summaries the
+ * map and filters work from.
  *
  * Everything here is derived from the ERML JSON and the vocabularies, so it has no Angular
  * dependency and could run under Node.
  */
-import { CLASSES, FEATURE_TYPES, classOf } from './erml-schema';
-import type { ClassDef, ErmlCollection, ErmlFeature, FeatureTypeName, Vocabularies } from './erml-schema';
+import { CLASSES, FEATURE_TYPES, classOf, provenanceOf } from './erml-schema';
+import type {
+  ClassDef, DataSource, ErmlCollection, ErmlFeature, FeatureTypeName, Lexicon, LexiconUnit, Provenance, Vocabularies,
+} from './erml-schema';
 import {
   type Json, type Ref, arr, commodities, currentStatus, depositTypes, eventAges, mid, mineralisation, props, slug,
 } from './erml-view';
@@ -28,6 +31,8 @@ export interface Summary {
   id: string;
   type: FeatureTypeName;
   name: string;
+  /** where the values come from: Geoscience Australia or invented */
+  provenance: Provenance;
   coordinates?: [number, number];
   /** er:type slug of mineral occurrences */
   kind?: string;
@@ -67,6 +72,10 @@ export class Dataset {
   readonly usage = new Map<string, Set<string>>();
   /** vocabulary href → ERML property names it is used under */
   readonly usedAs = new Map<string, Set<string>>();
+  /** external feature href (gsmlb:relatedFeature: a geologic unit or province) → identifiers pointing at it */
+  readonly external = new Map<string, Set<string>>();
+  /** external feature href → its title as written in the data */
+  readonly externalTitles = new Map<string, string>();
   /** "Class.property" → vocabulary hrefs used there */
   readonly propTerms = new Map<string, Set<string>>();
   /** class name → instance and property counts across the dataset */
@@ -74,9 +83,20 @@ export class Dataset {
   /** number of gml:id-bearing objects (features, nested features) */
   objects = 0;
 
-  constructor(collections: Record<FeatureTypeName, ErmlCollection>, vocabularies: Vocabularies) {
+  /** the sources named by the collections, de-duplicated */
+  readonly sources: DataSource[] = [];
+  /** geologic units the data points at, by PID (geologic-units.json) */
+  readonly lexicon: Lexicon;
+
+  constructor(collections: Record<FeatureTypeName, ErmlCollection>, vocabularies: Vocabularies, lexicon: Lexicon) {
     this.vocab = new Vocab(vocabularies);
+    this.lexicon = lexicon;
     this.collections = collections;
+    for (const type of FEATURE_TYPES) {
+      for (const source of collections[type].sources ?? []) {
+        if (!this.sources.some((s) => s.id === source.id)) this.sources.push(source);
+      }
+    }
     for (const type of FEATURE_TYPES) {
       for (const f of collections[type].features) {
         this.features.push(f);
@@ -116,8 +136,19 @@ export class Dataset {
       .filter((f): f is ErmlFeature => !!f);
   }
 
-  /** Features that use a vocabulary term or anything narrower. */
+  /** A unit of the geologic unit lexicon, by its PID. */
+  unit(href: string | undefined): LexiconUnit | undefined {
+    return href ? this.lexicon.units[href] : undefined;
+  }
+
+  /** Name of a vocabulary term, lexicon unit or external feature, for filter chips and lists. */
+  title(href: string): string {
+    return this.vocab.get(href) ? this.vocab.label(href) : (this.unit(href)?.name ?? this.externalTitles.get(href) ?? href);
+  }
+
+  /** Features that use a vocabulary term or anything narrower, or that point at an external feature. */
   using(href: string, narrower = true): Set<string> {
+    if (this.external.has(href)) return new Set(this.external.get(href));
     const out = new Set<string>();
     for (const h of narrower ? this.vocab.descendants(href) : [href]) {
       for (const id of this.usage.get(h) ?? []) out.add(id);
@@ -146,6 +177,9 @@ export class Dataset {
           addLink(identifier, v['href'], key, false);
           // record the reverse direction on the target unless it records the link itself
           if (!prop.reverse) addLink(v['href'], identifier, key, true);
+        } else if (prop.kind === 'external' && v?.['href']) {
+          this.external.set(v['href'], (this.external.get(v['href']) ?? new Set<string>()).add(identifier));
+          if (v['title'] && !this.externalTitles.has(v['href'])) this.externalTitles.set(v['href'], v['title']);
         } else if (prop.kind === 'local' && /^https?:/.test(v['href'])) {
           const other = v['href'].split('#')[0];
           if (other !== identifier) {
@@ -193,6 +227,7 @@ export class Dataset {
       id: f.id,
       type: f.featureType,
       name: p['name'],
+      provenance: provenanceOf(p['identifier']),
       coordinates: f.geometry?.coordinates,
       commodities: [],
       models: [],

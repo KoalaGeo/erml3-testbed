@@ -14,6 +14,8 @@ import type { ClassDef, ErmlFeature, Prefix, PropertyDef } from './erml-schema';
 export interface GmlOptions {
   /** URL of earthresourceml.xsd, written to xsi:schemaLocation */
   schemaLocation?: string;
+  /** URL of the GeoSciML 4.1 Extension schema (gsmle:GeologicFeatureRelation), written to xsi:schemaLocation */
+  extensionLocation?: string;
   /** Finds a feature by gml:identifier; links marked `inline` are written by value when it resolves. */
   resolve?: (identifier: string) => ErmlFeature | undefined;
 }
@@ -30,7 +32,8 @@ interface Context {
   coordinates?: [number, number];
 }
 
-const ROOT_PREFIXES: Prefix[] = ['er', 'gsmlb', 'gml', 'swe', 'cit', 'gco', 'xlink', 'xsi'];
+const ROOT_PREFIXES: Prefix[] = ['er', 'gsmlb', 'gsmle', 'gml', 'swe', 'cit', 'gco', 'xlink', 'xsi'];
+const EXTENSION_LOCATION = 'http://schemas.opengis.net/gsml/4.1/geoSciMLExtension.xsd';
 
 /** The feature as a standalone GML document. */
 export function featureToGml(feature: ErmlFeature, options: GmlOptions = {}): string {
@@ -60,7 +63,10 @@ class GmlWriter {
     const attrs: Attr[] = [];
     if (root) {
       for (const prefix of ROOT_PREFIXES) attrs.push([`xmlns:${prefix}`, NS[prefix]]);
-      if (this.options.schemaLocation) attrs.push(['xsi:schemaLocation', `${NS.er} ${this.options.schemaLocation}`]);
+      if (this.options.schemaLocation) {
+        const extension = this.options.extensionLocation ?? EXTENSION_LOCATION;
+        attrs.push(['xsi:schemaLocation', `${NS.er} ${this.options.schemaLocation} ${NS.gsmle} ${extension}`]);
+      }
     }
     const id = def.feature ? String(value['id']) : def.generatedId ? this.newId(context.idBase, def.name.toLowerCase()) : undefined;
     if (id) {
@@ -70,6 +76,7 @@ class GmlWriter {
 
     const inner = { ...context, idBase: id ?? context.idBase };
     const children: string[] = [];
+    if (id && typeof value['description'] === 'string') children.push(el(depth + 1, 'gml:description', [], value['description']));
     if (def.feature) {
       if (typeof value['identifier'] === 'string') {
         children.push(el(depth + 1, 'gml:identifier', [['codeSpace', IDENTIFIER_CODESPACE]], value['identifier']));
@@ -79,6 +86,10 @@ class GmlWriter {
     for (const prop of def.props) {
       const v = value[prop.key];
       if (v === undefined) continue;
+      if (v === null && prop.nillable && prop.kind !== 'instant') {
+        children.push(el(depth + 1, `${prop.ns}:${prop.key}`, [['xsi:nil', 'true'], ['nilReason', 'missing']]));
+        continue;
+      }
       for (const item of prop.max > 1 ? (v as unknown[]) : [v]) {
         children.push(this.property(prop, item, depth + 1, inner));
       }
@@ -101,6 +112,7 @@ class GmlWriter {
         return el(depth, name, [], value ? 'true' : 'false');
       case 'term':
       case 'local':
+      case 'external':
         return el(depth, name, refAttrs(value));
       case 'link': {
         const href = (value as Json)['href'];
@@ -145,10 +157,18 @@ class GmlWriter {
           position(d + 1, 'gml:endPosition', v['end']),
         ])]);
       }
-      case 'citation':
-        return el(depth, name, [], [el(d, 'cit:CI_Citation', [], [
-          el(d + 1, 'cit:title', [], [el(d + 2, 'gco:CharacterString', [], String((value as Json)['title'] ?? ''))]),
-        ])]);
+      case 'citation': {
+        const v = value as Json;
+        const text = (key: string) => el(d + 1, `cit:${key}`, [], [el(d + 2, 'gco:CharacterString', [], String(v[key]))]);
+        const parts = [text('title')];
+        if (v['otherCitationDetails']) parts.push(text('otherCitationDetails'));
+        if (v['onlineResource']) {
+          parts.push(el(d + 1, 'cit:onlineResource', [], [el(d + 2, 'cit:CI_OnlineResource', [], [
+            el(d + 3, 'cit:linkage', [], [el(d + 4, 'gco:CharacterString', [], String(v['onlineResource']))]),
+          ])]));
+        }
+        return el(depth, name, [], [el(d, 'cit:CI_Citation', [], parts)]);
+      }
       case 'object': {
         const v = value as Json;
         const classes = prop.classes ?? [];

@@ -26,7 +26,7 @@ import { TermChip } from './term-chip';
       <p class="ident"><a [href]="c.href" target="_blank" rel="noopener" class="mono">{{ c.href }}</a></p>
       <p class="sub">
         {{ c.scheme?.title }}
-        @if (c.synthetic) { <span class="tag syn">synthetic</span> }
+        @if (c.synthetic) { <span class="tag syn">{{ c.source?.id === 'ga' ? 'GA classes, test bed URIs' : 'test bed vocabulary' }}</span> }
         <br /><span class="muted">{{ c.source?.publisher }} · {{ c.source?.licence }}</span>
       </p>
       @if (c.concept.definition) { <p class="definition">{{ c.concept.definition }}</p> }
