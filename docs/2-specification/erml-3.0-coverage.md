@@ -19,7 +19,7 @@
 | Features | 2342 | 1957 |
 | Classes in the class table | 36, all populated | 29 populated |
 | Properties in the class table | 172, of which 159 are filled at least once | 106 filled |
-| Identified objects (`gml:id`) | 16888 | |
+| Identified objects (`gml:id`) | 20661 | |
 | Vocabulary terms used | 672, from 37 schemes | |
 
 The class table lists the properties of each class in XSD sequence order, inherited ones first. It
@@ -132,21 +132,21 @@ written as `xsi:nil` because GA gives no host rock.
 |---|---|---|---|---|
 | gsmlb:lithology | term | 0..1 | 2313 of 2667 | 1607 of 1961 |
 
-### er:Commodity (6185; GA 5851)
+### er:Commodity (6195; GA 5861)
 | Property | Kind | Card. | Filled | GA |
 |---|---|---|---|---|
-| er:commodity | term | 1..1 | 6185 of 6185 | 5851 of 5851 |
-| er:commodityImportance ⚠️ | term | 0..1 | 5184 of 6185 | 4850 of 5851 |
-| er:commodityRank | integer | 0..1 | 6185 of 6185 | 5851 of 5851 |
-| er:endUsePotential | term | 0..* | 334 of 6185 | — |
+| er:commodity | term | 1..1 | 6195 of 6195 | 5861 of 5861 |
+| er:commodityImportance ⚠️ | term | 0..1 | 5184 of 6195 | 4850 of 5861 |
+| er:commodityRank | integer | 0..1 | 6195 of 6195 | 5861 of 5861 |
+| er:endUsePotential | term | 0..* | 334 of 6195 | — |
 
-### er:OreMeasureObservation (1754; GA 1567)
+### er:OreMeasureObservation (5517; GA 5330)
 | Property | Kind | Card. | Filled | GA |
 |---|---|---|---|---|
-| er:classificationMethod | term | 1..1 | 1754 of 1754 | 1567 of 1567 |
-| er:date | instant | 0..1 | 1017 of 1754 | 830 of 1567 |
-| er:oreAmount | Reserve / Resource / Endowment / TotalProduction / UNFCClassification | 1..* | 1754 of 1754 | 1567 of 1567 |
-| er:sourceReference | citation | 0..* | 1754 of 1754 | 1567 of 1567 |
+| er:classificationMethod | term | 1..1 | 5517 of 5517 | 5330 of 5330 |
+| er:date | instant | 0..1 | 4780 of 5517 | 4593 of 5330 |
+| er:oreAmount | Reserve / Resource / Endowment / TotalProduction / UNFCClassification | 1..* | 5517 of 5517 | 5330 of 5330 |
+| er:sourceReference | citation | 0..* | 5517 of 5517 | 5330 of 5330 |
 
 ### er:Endowment (747; GA 737)
 | Property | Kind | Card. | Filled | GA |
@@ -158,28 +158,37 @@ written as `xsi:nil` because GA gives no host rock.
 | er:includesReserves | boolean | 0..1 | 10 of 747 | — |
 | er:includesResources | boolean | 0..1 | 10 of 747 | — |
 
-### er:CommodityMeasure (7160; GA 5847)
+### er:CommodityMeasure (26047; GA 24734)
 | Property | Kind | Card. | Filled | GA |
 |---|---|---|---|---|
-| er:commodityAmount | quantity | 0..1 | 2901 of 7160 | 1768 of 5847 |
-| er:cutOffGrade | quantity | 0..1 | 234 of 7160 | — |
-| er:grade | quantity | 0..1 | 6934 of 7160 | 5671 of 5847 |
-| er:commodityOfInterest | local | 1..1 | 7160 of 7160 | 5847 of 5847 |
+| er:commodityAmount | quantity | 0..1 | 2901 of 26047 | 1768 of 24734 |
+| er:cutOffGrade | quantity | 0..1 | 234 of 26047 | — |
+| er:grade | quantity | 0..1 | 25636 of 26047 | 24373 of 24734 |
+| er:commodityOfInterest | local | 1..1 | 26047 of 26047 | 24734 of 24734 |
 
-### er:Resource (2005; GA 1575)
+### er:Resource (9672; GA 9242)
 | Property | Kind | Card. | Filled | GA |
 |---|---|---|---|---|
-| er:ore | quantity | 1..1 | 2005 of 2005 | 1575 of 1575 |
+| er:ore | quantity | 1..1 | 9672 of 9672 | 9242 of 9242 |
 | er:dimension | EarthResourceDimension | 0..1 | — | — |
 | er:proposedExtractionMethod | category | 0..1 | — | — |
-| er:measureDetails | CommodityMeasure | 1..* | 2005 of 2005 | 1575 of 1575 |
-| er:category | term | 1..1 | 2005 of 2005 | 1575 of 1575 |
-| er:includesReserves | boolean | 0..1 | 2005 of 2005 | 1575 of 1575 |
+| er:measureDetails | CommodityMeasure | 1..* | 9672 of 9672 | 9242 of 9242 |
+| er:category | term | 1..1 | 9672 of 9672 | 9242 of 9242 |
+| er:includesReserves | boolean | 0..1 | 9672 of 9672 | 9242 of 9242 |
 
 ### er:MineralDepositModel (1141; GA 973)
 | Property | Kind | Card. | Filled | GA |
 |---|---|---|---|---|
 | er:mineralDepositType ⚠️ | term | 0..* | 1141 of 1141 | 973 of 973 |
+
+### er:Reserve (3166; GA 2918)
+| Property | Kind | Card. | Filled | GA |
+|---|---|---|---|---|
+| er:ore | quantity | 1..1 | 3166 of 3166 | 2918 of 2918 |
+| er:dimension | EarthResourceDimension | 0..1 | — | — |
+| er:proposedExtractionMethod | category | 0..1 | 248 of 3166 | — |
+| er:measureDetails | CommodityMeasure | 1..* | 3166 of 3166 | 2918 of 2918 |
+| er:category | term | 1..1 | 3166 of 3166 | 2918 of 2918 |
 
 ### er:SupergeneProcess (531; GA 499)
 | Property | Kind | Card. | Filled | GA |
@@ -187,15 +196,6 @@ written as `xsi:nil` because GA gives no host rock.
 | er:type | term | 1..1 | 531 of 531 | 499 of 499 |
 | er:material | RockMaterial | 0..* | 32 of 531 | — |
 | er:depth | range | 0..1 | 32 of 531 | — |
-
-### er:Reserve (585; GA 337)
-| Property | Kind | Card. | Filled | GA |
-|---|---|---|---|---|
-| er:ore | quantity | 1..1 | 585 of 585 | 337 of 337 |
-| er:dimension | EarthResourceDimension | 0..1 | — | — |
-| er:proposedExtractionMethod | category | 0..1 | 248 of 585 | — |
-| er:measureDetails | CommodityMeasure | 1..* | 585 of 585 | 337 of 337 |
-| er:category | term | 1..1 | 585 of 585 | 337 of 337 |
 
 ### er:ExplorationActivity (728; GA 0)
 | Property | Kind | Card. | Filled | GA |

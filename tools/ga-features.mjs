@@ -8,7 +8,7 @@
  *     commodity classes, endowment, deposit classification, comments
  *   - GA's ERML 2.0 service: occurrence locations, expression, form, type and commodities; mines,
  *     their names, statuses and links; mining activities and their production
- *   - ama:ReservesAndResources (the two latest statements per deposit), ama:MineralDepositTemporalControls
+ *   - ama:ReservesAndResources (every statement), ama:MineralDepositTemporalControls
  *     (metallogenic events, provinces, citations), ama:ProcessingPlants, ama:MineWaste
  *   - the Australian Stratigraphic Units Database (via GA's stratunits WFS): the unit lexicon
  *
@@ -29,9 +29,9 @@ const NIL = 'http://www.opengis.net/def/nil/';
 
 /** Commodity symbols and names in the GA sources → CGI commodity-code slugs. */
 const COMMODITY = {
-  Ag: 'silver', Al: 'aluminium', Al2O3: 'alumina', HPA: 'alumina', As: 'arsenic', Au: 'gold', BaSO4: 'baryte', Be: 'beryllium',
+  Ag: 'silver', Al: 'aluminium', Al2O3: 'alumina', HPA: 'alumina', As: 'arsenic', Asbr: 'crocidolite', Au: 'gold', BaSO4: 'baryte', Brt: 'baryte', Be: 'beryllium',
   Bi: 'bismuth', Bx: 'bauxite', CaF2: 'fluorite', Cd: 'cadmium', Ce2O3: 'cerium', CeO2: 'cerium', Co: 'cobalt', Cr: 'chromium', Cr2O3: 'chromium',
-  Cr2O5: 'chromium', Cs: 'cesium', Cs2O: 'cesium', Cu: 'copper', Diamond: 'diamond', Diamonds: 'diamond', Dmd: 'diamond',
+  Cr2O5: 'chromium', Cs: 'cesium', Cs2O: 'cesium', Cu: 'copper', Diamond: 'diamond', Diamonds: 'diamond', Dmd: 'diamond', Dmdg: 'diamond-gemstone',
   Dy2O3: 'dysprosium', Er2O3: 'erbium', Eu2O3: 'europium', F: 'fluorine', Fe: 'iron-ore', FeOre: 'iron-ore', Feox: 'iron-oxide',
   Fl: 'fluorite', Ga: 'gallium', Gd2O3: 'gadolinium', Ge: 'germanium', Graphite: 'graphite', Grfl: 'graphite', Hem: 'hematite',
   Hf: 'hafnium', HfO2: 'hafnium', Ho2O3: 'holmium', Ilm: 'ilmenite', In: 'indium', Ir: 'iridium', K: 'potassium', K2SO4: 'potash',
@@ -465,15 +465,8 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
     const key = `${deposit.internal.eno}|${r.RESOURCE_NO}`;
     (statements.get(key) ?? statements.set(key, { deposit, rows: [] }).get(key)).rows.push(r);
   }
-  // the latest statement of each deposit (and zone)
-  const latest = new Map();
-  for (const st of statements.values()) {
-    const head = st.rows[0];
-    const key = `${st.deposit.internal.eno}|${head.ZONE_ENO ?? ''}`;
-    const best = latest.get(key);
-    if (!best || String(head.RECORD_DATE) > String(best.rows[0].RECORD_DATE)) latest.set(key, st);
-  }
-  for (const { deposit, rows } of latest.values()) {
+  // every statement, so the resource totals (resource-totals.ts) have each deposit's history
+  for (const { deposit, rows } of statements.values()) {
     const head = rows[0];
     const method = CLASSIFICATION_METHOD[head.CLASSIFICATION_METHOD];
     if (!method) { note('classification method', head.CLASSIFICATION_METHOD); continue; }

@@ -395,18 +395,6 @@ WASTE_KEYS = {'ENO', 'MINE_WASTE_NAME', 'LONGITUDE_GDA94', 'LATITUDE_GDA94', 'WA
               'CURRENT_VOLUME', 'PLANNED_VOLUME', 'VOLUME_UNITS', 'MINE_WASTE_HEIGHT', 'HEIGHT_UNITS', 'MINING_PROCESSING_PERIOD', 'REFERENCES'}
 
 
-def latest_statements(rows: list[dict], keep: int) -> list[dict]:
-    """Rows of the most recent `keep` resource statements (RESOURCE_NO) per deposit."""
-    statements: dict[int, dict[int, str]] = {}
-    for r in rows:
-        statements.setdefault(r['ENO'], {})[r['RESOURCE_NO']] = r.get('RECORD_DATE', '')
-    kept = set()
-    for eno_, by_no in statements.items():
-        for no, _ in sorted(by_no.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)[:keep]:
-            kept.add((eno_, no))
-    return [r for r in rows if (r['ENO'], r['RESOURCE_NO']) in kept]
-
-
 def enos_in(text_value) -> list[int]:
     return [int(x) for x in re.findall(r'ENO\s*=\s*(\d+)', str(text_value or ''))]
 
@@ -468,7 +456,8 @@ def harvest(cache: Path | None, raw_only: bool) -> None:
         for n in m.get('mineName', []):
             mine_names.setdefault(n['mineName'].lower(), m['eno'])
     waste = [{k: v for k, v in w.items() if k in WASTE_KEYS} for w in waste_all if any(part.strip().lower() in mine_names for part in re.split(r'[,;]', str(w.get('ASSOCIATED_MINES_AND_DEPOSITS', ''))))]
-    estimates = latest_statements([r for r in estimates_all if r.get('ENO') in deposit_set], 2)
+    # every statement, not only the latest: the resource totals need each deposit's history
+    estimates = [r for r in estimates_all if r.get('ENO') in deposit_set]
     temporal = [{k: v for k, v in t.items() if TEMPORAL_KEYS.match(k)} for t in temporal if t.get('DEPOSIT_ENO') in deposit_set]
 
     stratnos = set()
@@ -503,7 +492,7 @@ def harvest(cache: Path | None, raw_only: bool) -> None:
     write('mines.json', 'er:Mine (ERML 2.0) linked to the deposits.', sorted(mines, key=lambda m: m['eno']))
     write('mining-activities.json', 'er:MiningActivity (ERML 2.0) linked to the deposits.', sorted(activities, key=lambda a: a['eno']))
     write('temporal-controls.json', 'ama:MineralDepositTemporalControls for the deposits: events, provinces, unit PIDs and citations.', sorted(temporal, key=lambda t: t['DEPOSIT_ENO']))
-    write('reserves-resources.json', 'ama:ReservesAndResources for the deposits: the two most recent statements of each.',
+    write('reserves-resources.json', 'ama:ReservesAndResources for the deposits: every statement.',
           sorted(estimates, key=lambda r: (r['ENO'], r.get('RECORD_DATE', ''), r.get('RESOURCE_NO', 0), r.get('GRADE_NO', 0))))
     write('processing-plants.json', 'ama:ProcessingPlants fed by the deposits or their mines.', sorted(plants, key=lambda p: p['ENO']))
     write('mine-waste.json', 'ama:MineWaste whose associated mine is one of the mines.', sorted(waste, key=lambda w: w['ENO']))
