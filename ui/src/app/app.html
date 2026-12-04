@@ -15,6 +15,8 @@
     @if (state.selected()) {
       <button type="button" [class.active]="state.rightPane() === 'info'" (click)="state.toggleRight('info')">Feature</button>
     }
+    <button type="button" [class.active]="state.analysis()" title="Resource and reserve totals by year for the occurrences on the map"
+            (click)="state.analysis.set({ area: true })">Analyse resources</button>
     <button type="button" [class.active]="state.rightPane() === 'search'" [attr.aria-pressed]="state.rightPane() === 'search'"
             (click)="state.toggleRight('search')">Search</button>
   </div>
@@ -59,6 +61,12 @@
     </aside>
   }
 </main>
+
+@if (state.analysis(); as request) {
+  @defer (on immediate) {
+    <app-resource-analysis [request]="request" (closed)="state.analysis.set(null)" />
+  }
+}
 
 <footer class="footer">
   <span class="foot-note">ERML 3.0 JSON → GML in the browser · CGI vocabularies · ICS chart</span>

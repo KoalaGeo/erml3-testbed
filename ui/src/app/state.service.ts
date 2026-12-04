@@ -26,6 +26,9 @@ export interface Filters {
   kinds: string[];
 }
 
+/** Scope of the resource analysis dialog. */
+export type AnalysisRequest = { occurrence: string } | { area: true };
+
 const NO_FILTERS: Filters = {
   commodity: null, age: null, model: null, term: null, source: null,
   kinds: OCCURRENCE_TYPE_CLASSES.map((c) => c.key),
@@ -68,6 +71,11 @@ export class StateService {
 
   /** one-shot request for the map to show a place or an extent */
   readonly zoomRequest = signal<{ center?: [number, number]; bounds?: [number, number, number, number]; at: number } | null>(null);
+  /** the map's extent [west, south, east, north], kept up to date by the map */
+  readonly viewBounds = signal<[number, number, number, number] | null>(null);
+
+  /** what the resource analysis totals: one occurrence and its descendants, or the occurrences on the map */
+  readonly analysis = signal<AnalysisRequest | null>(null);
 
   /** Identifiers of the features that pass the filters (every type). */
   readonly visible = computed(() => {

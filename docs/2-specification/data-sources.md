@@ -39,7 +39,7 @@ GA's own.
 
 ## GA sources
 
-`tools/harvest_ga.py` downloads these once into `tools/ga/` (committed, 8.6 MB) and writes
+`tools/harvest_ga.py` downloads these once into `tools/ga/` (committed, 13.1 MB) and writes
 `tools/ga/manifest.json`. The generator reads only `tools/ga/`, so builds and CI need no network.
 
 | Source | What it gives |
@@ -47,7 +47,7 @@ GA's own.
 | *Geological setting, age and endowment of major Australian mineral deposits - a compilation (2024 update)*, [eCat 149917](https://pid.geoscience.gov.au/dataset/ga/149917), Appendices A to D (xlsx) | 1094 deposits: location, host and associated igneous units with ASUD numbers, mineralising events with ages and confidence, alteration, commodity classes, endowment, deposit classification, comments and references; provinces; the classification; minerals |
 | [eCat 145716](https://pid.geoscience.gov.au/dataset/ga/145716) | The first edition of the compilation, superseded by 149917; not used |
 | GA earth resource WFS, ERML 2.0 (`er:MineralOccurrence`, `er:Mine`, `er:MiningActivity`, `er:Commodity`) | Occurrence type, expression, form, location method and accuracy; mines, names, statuses and related mines; mining activities with dates, ore processed and production |
-| `ama:ReservesAndResources` | Statements of reserves and resources; the two latest per deposit are kept |
+| `ama:ReservesAndResources` | Statements of reserves and resources: every statement on the deposits and their zones (4,659), so the [resource analysis](../3-features/resource-analysis.md) has each deposit's history |
 | `ama:MineralDepositTemporalControls` | Metallogenic events (the mineral systems), provinces, unit links and citations per deposit |
 | `ama:ProcessingPlants` | Plants with status, owners, processing types, feed and products |
 | `ama:MineWaste` | Waste sites with type, storage, amount and contained commodity |
@@ -91,7 +91,7 @@ Where a GA string becomes a vocabulary term, the table is in `tools/ga-features.
 | `PLANT_STATUS`, `PROCESSING`, `PRODUCT` | plant status, processing types, products | CGI mine status and processing activity, test bed product |
 
 The generator prints any GA value with no mapping. Today that is the commodities xenotime (no CGI
-term) and `H`, and the features left out because what they point at is not in the dataset (21 mining
+term other than a gemstone) and `H`, and the features left out because what they point at is not in the dataset (21 mining
 activities, 4 plants). Workarounds are listed in [known-issues.md](../5-technical/known-issues.md).
 
 ## How the synthetic set is made

@@ -43,12 +43,13 @@
 | `data.service.ts` | Loads the eight files with `resource()`, builds the `Dataset`, writes GML |
 | `state.service.ts` | Signals: panes, selection and history, filters, colour by, language, layers; `visible` set |
 | `map-data.ts`, `map-style.ts`, `map-view.ts` | GeoJSON and legend, style and icons, the map component |
-| `*-panel.ts`, `overviews.ts`, `charts.ts`, `record-view.ts`, `relation-graph.ts`, `code-view.ts`, `time-chart.ts`, `term-chip.ts` | UI components |
+| `resource-totals.ts` | Resource totals by year over occurrences and their descendants (port of upstream's `ResourceTotalsProcess`; no Angular or DOM) |
+| `*-panel.ts`, `overviews.ts`, `charts.ts`, `record-view.ts`, `relation-graph.ts`, `code-view.ts`, `time-chart.ts`, `term-chip.ts`, `resource-analysis.ts` | UI components (the resource analysis dialog is loaded on first use) |
 
 ## Data flow in the browser
 
 1. `DataService` fetches the six GeoJSON files, `vocabularies.json` and `geologic-units.json` (about
-   15 MB, 1.3 MB gzipped).
+   22 MB, 1.8 MB gzipped).
 2. `Dataset` walks every feature once with the class table (about 100 ms) and builds the indexes.
 3. `StateService.visible` computes which features pass the filters; `map-data.ts` turns that into
    GeoJSON per source, and `MapView` replaces only the sources whose data changed.

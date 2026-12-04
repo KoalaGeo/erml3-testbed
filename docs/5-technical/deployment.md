@@ -45,12 +45,13 @@ data, schemas, fonts and the MapLibre worker resolve under that prefix. Don't us
 
 | Content | Raw | Gzipped |
 |---------|-----|---------|
-| App bundle (JS + CSS) | 1.49 MB | 0.41 MB |
-| Dataset (six GeoJSON files) | 13.7 MB | 1.13 MB |
+| App bundle (JS + CSS) | 1.50 MB | 0.42 MB |
+| Resource analysis (loaded on first use) | 0.02 MB | 0.01 MB |
+| Dataset (six GeoJSON files) | 20.5 MB | 1.57 MB |
 | `vocabularies.json` | 0.81 MB | 0.13 MB |
 | `geologic-units.json` | 0.53 MB | 0.07 MB |
 
-Most of the dataset is `mineral-occurrences.geojson` (12.0 MB), because GA records carry full
-descriptions, events and citations. Pages compresses common text types on the fly; whether it
+Most of the dataset is `mineral-occurrences.geojson` (18.8 MB), because GA records carry full
+descriptions, events, citations and every resource statement. Pages compresses common text types on the fly; whether it
 compresses `.geojson` (served as `application/geo+json`) is not yet checked. If it doesn't, the
-first load moves about 15 MB instead of 1.7 MB, and renaming the files to `.json` is the fix.
+first load moves about 22 MB instead of 1.8 MB, and renaming the files to `.json` is the fix.

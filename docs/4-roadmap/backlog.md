@@ -39,7 +39,9 @@
 | Unit tests for `dataset.ts` and `erml-gml.ts` | 📋 | Both run under Node type stripping |
 | Font licence notice for the Noto glyph PBFs (SIL OFL 1.1) | 📋 | Add `ui/public/fonts/OFL.txt` |
 | CJK glyphs for map labels | 💡 | Only needed if feature names move beyond Latin script; the ICS strip is SVG text |
-| Lazy-load or split the occurrence file (12 MB, 1 MB gzipped) | 📋 | GA descriptions and citations made it large; could load them on selection |
+| Lazy-load or split the occurrence file (19 MB, 1.4 MB gzipped) | 📋 | GA descriptions, citations and statement histories made it large; could load them on selection |
+| GA zones as child occurrences | 💡 | Would match upstream's model and the totals' per-zone rule exactly; adds about 1,600 features |
+| Upstream's layer commodity filter, mine link and stale-status warning | 💡 | Not ported with the resource analysis ([resource-analysis.md](../3-features/resource-analysis.md#not-ported)) |
 | Run Prettier over `ui/src` | 📋 | The code has never been formatted with `ui/.prettierrc`; one commit of its own |
 
 ## Status Legend

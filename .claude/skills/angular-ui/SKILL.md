@@ -27,10 +27,12 @@ Standalone, zoneless Angular 22 with signals. One page, no router. Reads only st
 | `dataset.ts` | `get(identifier)`, `summary()` (with `provenance`), `ofType()`, `linked()`, `using(href, narrower)` (terms, or a unit or province), `unit(href)`, `title(href)`; maps `links`, `usage`, `usedAs`, `external`, `propTerms`, `coverage`; `lexicon`, `sources`; `valueChain()`, `footprint()` |
 | `vocab.ts` | `label(href, lang)`, `ancestors`, `children`, `descendants`, `isIcs`, `icsUnit`, `unitAt(ma, rank)`, `chartRow(rank)` |
 | `erml-view.ts` | Readers (`commodities`, `mineralisation`, `eventAges`, `estimates`, `statuses`, `currentStatus`, `preferredName`, `terms`) and formatters (`qty`, `range`, `period`, `num`) |
-| `state.service.ts` | Signals: `leftPane`, `rightPane`, `infoTab`, `colourBy`, `lang`, `layers`, `filters` (incl. `source`: GA or synthetic), `selected`, `history`, `concept`, `clickHits`, `searchText`, `zoomRequest`; computed `visible`; `open()`, `back()`, `zoomTo()`, `showConcept()`, `setFilter()` |
+| `state.service.ts` | Signals: `leftPane`, `rightPane`, `infoTab`, `colourBy`, `lang`, `layers`, `filters` (incl. `source`: GA or synthetic), `selected`, `history`, `concept`, `clickHits`, `searchText`, `zoomRequest`, `viewBounds`, `analysis`; computed `visible`; `open()`, `back()`, `zoomTo()`, `showConcept()`, `setFilter()` |
 | `info-panel.ts` | Feature header (provenance tag, GA credit and record link) and tabs: Overview, Full record, Linked data, GML, JSON |
 | `overviews.ts` | `OccurrenceOverview`, `MiningOverview`, `SystemOverview`, `Production`, `FeatureLink`, `UnitRelation` (a unit with its lexicon entry), `Sources` |
 | `charts.ts` | SVG: `AgeChart`, `EstimateChart`, `Timeline`, `Compass`; `textWidth()` for label fitting |
+| `resource-totals.ts` | `resourceTotals(data, { roots, commodity, combine })`, `estimatePoints`, `withDescendants`, `reportedValues`, unit tables; no Angular (Node runs it) |
+| `resource-analysis.ts` | `<app-resource-analysis [request]>`: dialog over the map (`state.analysis`), with its line chart; deferred in `app.html` |
 | `record-view.ts` | Recursive full record over `CLASSES`, "show unused properties" |
 | `relation-graph.ts` | Value-chain graph and edge table |
 | `code-view.ts` | Highlighted GML/JSON, copy and download |

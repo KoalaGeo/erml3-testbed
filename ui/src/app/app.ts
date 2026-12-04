@@ -6,6 +6,7 @@ import { ExplorePanel } from './explore-panel';
 import { InfoPanel } from './info-panel';
 import { MapView } from './map-view';
 import { ModelPanel } from './model-panel';
+import { ResourceAnalysis } from './resource-analysis';
 import { SearchPanel } from './search-panel';
 import { StateService } from './state.service';
 import { TimeChart } from './time-chart';
@@ -13,7 +14,7 @@ import { VocabPanel } from './vocab-panel';
 
 @Component({
   selector: 'app-root',
-  imports: [MapView, ExplorePanel, ModelPanel, VocabPanel, AboutPanel, SearchPanel, InfoPanel, TimeChart],
+  imports: [MapView, ExplorePanel, ModelPanel, VocabPanel, AboutPanel, SearchPanel, InfoPanel, TimeChart, ResourceAnalysis],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
