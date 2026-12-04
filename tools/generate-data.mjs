@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
- * Generates the synthetic ERML 3.0 dataset in ui/public/data/ (no dependencies).
+ * Generates the ERML 3.0 dataset in ui/public/data/ (no dependencies).
  *
- *   node tools/generate-data.mjs            write the GeoJSON files
+ *   node tools/generate-data.mjs            write the GeoJSON files and the geologic unit lexicon
  *   node tools/generate-data.mjs --check    fail if the committed files differ from a fresh run
  *
- * Everything about the features is invented: names, places, tonnages, grades, dates. Deposits sit
- * in plausible provinces with plausible ages, so the map reads like Australia's mineral geography,
- * but no feature describes a real deposit or mine. Identifiers are under http://example.org/erml3-test/.
+ * The dataset has two parts that never mix within a feature:
+ *
+ * - Geoscience Australia features (tools/ga-features.mjs), built from the GA sources harvested into
+ *   tools/ga/ by tools/harvest_ga.py: real deposits, mines, mining activities, processing plants and
+ *   metallogenic events, with only the values GA publishes. Identifiers under .../id/ga/.
+ * - Synthetic features (this file): invented names, places, tonnages, grades and dates in plausible
+ *   provinces, filling every ERML property that GA has no values for, so the whole standard is shown.
+ *   No synthetic feature describes a real deposit or mine. Identifiers under .../id/ (not ga/).
  *
  * Every vocabulary term is real where a community vocabulary exists: CGI and EarthResourceML terms,
  * and ICS chart units for geological ages. The terms are read from vocabularies.json (built by
@@ -20,7 +25,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CLASSES, DATA_FILES, IDENTIFIER_BASE, VOCABULARY_FILE, classOf } from '../ui/src/app/erml-schema.ts';
+import { CLASSES, DATA_FILES, IDENTIFIER_BASE, LEXICON_FILE, VOCABULARY_FILE, classOf } from '../ui/src/app/erml-schema.ts';
+import { buildGaFeatures } from './ga-features.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'ui', 'public', 'data');
@@ -113,6 +119,31 @@ const COMMODITIES = {
   molybdenum: { grade: ['ppm', 60, 300], co: [30, 200], product: ['molybdenite-concentrate', '%', 45, 55], use: ['metal-ore'] },
 };
 const BULK = new Set(['iron-ore', 'manganese-ore', 'bauxite', 'black-coal']);
+
+/** Deposit models → [group, type] of the GA deposit classification (test bed URIs; coal is not in it). */
+const GA_TYPE = {
+  'orogenic-gold': ['Orogenic', 'Orogenic gold'],
+  'komatiite-hosted-nickel-sulfide': ['Related to mafic-ultramafic magmatism', 'Komatiite nickel-copper-PGE'],
+  'bif-hosted-iron': ['Chemical sediment', 'Superior-type banded iron formation'],
+  'lct-pegmatite': ['Pegmatite', 'LCT pegmatite'],
+  'porphyry-copper-gold': ['Porphyry', 'Calc-alkalic porphyry copper'],
+  iocg: ['Iron oxide copper-gold', 'Ernest Henry-type copper-gold'],
+  'clastic-dominated-zinc-lead': ['Shale-hosted', 'Siliciclastic-carbonate shale-hosted zinc-lead'],
+  'broken-hill-type': ['Shale-hosted', 'Siliciclastic-mafic shale-hosted zinc-lead'],
+  vhms: ['Volcanic-hosted massive sulfide', 'Bimodal-felsic volcanic-hosted massive sulfide'],
+  'unconformity-uranium': ['Unconformity-related', 'Unconformity-related uranium'],
+  'sedimentary-manganese': ['Chemical sediment', 'Sedimentary manganese'],
+  'lateritic-bauxite': ['Laterite', 'Bauxite'],
+  'heavy-mineral-sands': ['Placer', 'Heavy mineral sands'],
+};
+/** The deposit classification term for a deposit model, or undefined. */
+function depositType(model) {
+  const [group, type] = GA_TYPE[model] ?? [];
+  const found = Object.entries(VOCAB.concepts).find(([href, c]) => href.startsWith(`${SYN}deposit-classification/`) && c.label === type
+    && VOCAB.concepts[c.broader?.[0]]?.label === group);
+  return found ? term(found[0]) : undefined;
+}
+const IMPORTANCE = ['major-or-co-product', 'by-product', 'by-product', 'minor-by-product'];
 
 /**
  * Deposit styles. model: test bed deposit type; commodities [slug, probability]; ore tonnage (Mt);
@@ -268,7 +299,7 @@ function commodityDescription(seq, slugs) {
   return slugs.map((slug, i) => ({
     id: `commodity.${seq}.${i + 1}.${slug}`,
     commodity: cgi('commodity-code', slug),
-    commodityImportance: syn('commodity-importance', i === 0 ? 'major' : i < 3 ? 'minor' : 'trace'),
+    commodityImportance: syn('commodity-importance', IMPORTANCE[Math.min(i, 3)]),
     commodityRank: i + 1,
     endUsePotential: COMMODITIES[slug].use.map((u) => cgi('end-use-potential', u)),
   }));
@@ -531,7 +562,8 @@ function makeOccurrence({ type, province, coordinates, name, slugs, stage = 'non
     if (!['cylindrical', 'irregular', 'nodular'].includes(shape)) properties.planarOrientation = planarOrientation(province, shape);
     if (def.shoots && chance(0.6)) properties.linearOrientation = linearOrientation(province);
   }
-  if (type !== 'occurrence' || chance(0.5)) properties.classification = { mineralDepositType: [syn('mineral-deposit-type', def.model)] };
+  const model = depositType(def.model);
+  if (model && (type !== 'occurrence' || chance(0.5))) properties.classification = { mineralDepositType: [model] };
   if (supergene) {
     properties.supergeneModification = [{
       type: cgi('eventprocess', pick(['chemical_weathering', 'oxidation'])),
@@ -555,7 +587,7 @@ function depositStage() {
 }
 
 // Projects with child deposits
-const projectCounts = provinceCounts(36);
+const projectCounts = provinceCounts(12);
 PROVINCES.forEach((province, pi) => {
   for (let n = 0; n < projectCounts[pi]; n++) {
     const centre = inBox(province.bbox);
@@ -580,7 +612,7 @@ PROVINCES.forEach((province, pi) => {
 });
 
 // Standalone deposits, prospects and occurrences
-for (const [type, total] of [['deposit', 70], ['prospect', 90], ['occurrence', 120]]) {
+for (const [type, total] of [['deposit', 30], ['prospect', 30], ['occurrence', 40]]) {
   const counts = provinceCounts(total);
   PROVINCES.forEach((province, pi) => {
     for (let n = 0; n < counts[pi]; n++) {
@@ -604,10 +636,10 @@ for (const province of PROVINCES) {
   const members = occurrences.filter((f) => f.internal.province === province && ['deposit', 'prospect'].includes(slugOf(f.properties.type)));
   if (!members.length) continue;
   const seq = ++systemSeq;
-  const model = syn('mineral-deposit-type', PROFILES[province.profile].model).title;
+  const model = depositType(PROFILES[province.profile].model)?.title ?? 'coal';
   const system = feature('er:MineralSystem', `mineralsystem.${seq}`, null, {
     identifier: `${ID}mineralsystem/${seq}`,
-    name: `${pick(NAME_A)} ${model} mineral system`,
+    name: `${pick(NAME_A)} ${model.charAt(0).toLowerCase()}${model.slice(1)} mineral system`,
     associationType: syn('mineral-system-association', chance(0.75) ? 'genetic' : 'spatial'),
     resultantResource: members.map(link),
   });
@@ -984,11 +1016,15 @@ for (const mine of mines.filter((m) => PLANT_STATUS[m.internal.scenario])) {
 /** Re-creates every object's members in class-table order (members added late move into place). */
 function ordered(def, value) {
   const out = {};
-  if (def.feature) for (const key of ['id', 'identifier', 'name']) if (value[key] !== undefined) out[key] = value[key];
+  if (def.feature || def.generatedId) for (const key of ['id', 'description', 'identifier', 'name']) if (value[key] !== undefined) out[key] = value[key];
   if (value.class !== undefined) out.class = value.class;
   for (const prop of def.props) {
     const v = value[prop.key];
     if (v === undefined) continue;
+    if (v === null) {
+      out[prop.key] = null;
+      continue;
+    }
     const one = (item) => (prop.kind === 'object' ? ordered(CLASSES[prop.classes.length > 1 ? item.class : prop.classes[0]], item) : item);
     out[prop.key] = Array.isArray(v) ? v.map(one) : one(v);
   }
@@ -1002,43 +1038,61 @@ function clean(f) {
   return { type: f.type, id, featureType: f.featureType, geometry: f.geometry, properties };
 }
 
-const NOTE = 'Synthetic data for the ERML 3.0 test bed, generated by tools/generate-data.mjs. Names, places and figures are invented; vocabulary terms are real.';
+// ---------------------------------------------------------------- Geoscience Australia features
+
+const ga = buildGaFeatures({ root: ROOT, concepts: VOCAB.concepts, term, unitAt, feature, identifierBase: ID });
+if (ga.stats.unmapped.length) console.error(`GA values with no mapping (left out):\n  ${ga.stats.unmapped.join('\n  ')}`);
+
+const NOTE = 'ERML 3.0 test bed data, generated by tools/generate-data.mjs. Features with identifiers under '
+  + `${ID}ga/ are built from Geoscience Australia data and carry only GA values; the others are synthetic: `
+  + 'names, places and figures invented, vocabulary terms real.';
+const SYNTHETIC_SOURCE = { id: 'synthetic', title: 'ERML 3.0 test bed synthetic features (invented, not real data)', licence: 'CC0 1.0' };
 function collection(featureType, name, features) {
+  const sources = [...(features.some((f) => f.id.startsWith('ga.')) ? [ga.source] : []), SYNTHETIC_SOURCE];
   return {
     type: 'FeatureCollection',
     featureType,
     name,
     description: NOTE,
-    synthetic: true,
+    sources,
     features: features.map(clean).sort((a, b) => a.id.localeCompare(b.id)),
   };
 }
 
 const sets = {
-  'er:MineralOccurrence': ['Mineral occurrences', occurrences],
-  'er:Mine': ['Mines', mines],
-  'er:MiningActivity': ['Mining activities', activities],
-  'er:ProcessingPlant': ['Processing plants', plants],
-  'er:ProcessingActivity': ['Processing activities', processing],
-  'er:MineralSystem': ['Mineral systems', systems],
+  'er:MineralOccurrence': ['Mineral occurrences', [...ga.occurrences, ...occurrences]],
+  'er:Mine': ['Mines', [...ga.mines, ...mines]],
+  'er:MiningActivity': ['Mining activities', [...ga.activities, ...activities]],
+  'er:ProcessingPlant': ['Processing plants', [...ga.plants, ...plants]],
+  'er:ProcessingActivity': ['Processing activities', [...ga.processing, ...processing]],
+  'er:MineralSystem': ['Mineral systems', [...ga.systems, ...systems]],
 };
 const files = Object.fromEntries(Object.entries(sets).map(([type, [name, list]]) => [DATA_FILES[type], collection(type, name, list)]));
+const lexicon = {
+  description: 'Stratigraphic units that the dataset\'s gsmle:GeologicFeatureRelation values point at, keyed by their Geoscience Australia PID. '
+    + 'From the Australian Stratigraphic Units Database via GA\'s stratunits WFS (stratunit:StratigraphicUnit). Generated by tools/generate-data.mjs.',
+  source: `${ga.source.attribution}, ${ga.source.licence}`,
+  units: ga.lexicon,
+};
 
-/** JSON with one member per line, except values short enough to read on one line ({ href, title }, coordinates). */
-function format(value, indent = '') {
-  const flat = JSON.stringify(value);
-  if (value === null || typeof value !== 'object' || indent.length + flat.length <= 160) return flat;
-  const inner = `${indent}  `;
-  if (Array.isArray(value)) return `[\n${value.map((v) => inner + format(v, inner)).join(',\n')}\n${indent}]`;
-  const members = Object.entries(value).map(([k, v]) => `${inner}${JSON.stringify(k)}: ${format(v, inner)}`);
-  return `{\n${members.join(',\n')}\n${indent}}`;
+/** A collection with one feature per line, so a diff shows which features changed. */
+function format(data) {
+  const { features, ...head } = data;
+  const lines = Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
+  return `{\n${lines.join('\n')}\n  "features": [\n${features.map((f) => `    ${JSON.stringify(f)}`).join(',\n')}\n  ]\n}`;
+}
+
+/** The lexicon: one unit per line. */
+function formatLexicon(data) {
+  const units = Object.entries(data.units).map(([href, unit]) => `    ${JSON.stringify(href)}: ${JSON.stringify(unit)}`);
+  return `{\n  "description": ${JSON.stringify(data.description)},\n  "source": ${JSON.stringify(data.source)},\n  "units": {\n${units.join(',\n')}\n  }\n}`;
 }
 
 const check = process.argv.includes('--check');
 let stale = false;
 mkdirSync(OUT, { recursive: true });
-for (const [file, data] of Object.entries(files)) {
-  const text = `${format(data)}\n`;
+for (const [file, data] of [...Object.entries(files), [LEXICON_FILE, lexicon]]) {
+  const text = file === LEXICON_FILE ? `${formatLexicon(data)}\n` : `${format(data)}\n`;
   const path = join(OUT, file);
   if (check) {
     let current = '';
@@ -1049,7 +1103,8 @@ for (const [file, data] of Object.entries(files)) {
     }
   } else {
     writeFileSync(path, text);
-    console.log(`${file}: ${data.features.length} features, ${(text.length / 1024).toFixed(0)} KiB`);
+    const count = data.features ? `${data.features.length} features (${data.features.filter((f) => f.id.startsWith('ga.')).length} from GA)` : `${Object.keys(data.units).length} units`;
+    console.log(`${file}: ${count}, ${(text.length / 1024).toFixed(0)} KiB`);
   }
 }
 if (stale) process.exit(1);

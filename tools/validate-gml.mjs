@@ -10,7 +10,9 @@
  * --limit  validate only the first N features of each type (quick runs)
  *
  * The ERML XSDs import GML 3.2, SWE Common 2.0, GeoSciML Basic 4.1 and ISO 19115-3, which import
- * many more. They are fetched once with curl (from schemas.opengis.net and schemas.isotc211.org, or
+ * many more; relations to stratigraphic units use the GeoSciML 4.1 Extension
+ * (gsmle:GeologicFeatureRelation), so documents are validated against a wrapper schema that imports
+ * both. They are fetched once with curl (from schemas.opengis.net and schemas.isotc211.org, or
  * GitHub mirrors of them when those hosts are unreachable) and xmllint then runs offline through an
  * XML catalog. Needs curl and xmllint (libxml2-utils).
  */
@@ -28,6 +30,7 @@ const { DATA_FILES, FEATURE_TYPES } = await import('../ui/src/app/erml-schema.ts
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = join(ROOT, 'ui', 'public', 'data');
 const XSD = join(ROOT, 'ui', 'public', 'schemas', 'erml-3.0', 'earthresourceml.xsd');
+const EXTENSION = 'http://schemas.opengis.net/gsml/4.1/geoSciMLExtension.xsd';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -93,6 +96,8 @@ function fetchSchemas() {
     const path = join(dirname(XSD), file);
     visit(readFileSync(path, 'utf8'), pathToFileURL(path).href);
   }
+  seen.add(EXTENSION);
+  queue.push(EXTENSION);
   while (queue.length) {
     const url = queue.shift();
     visit(download(url), url);
@@ -128,6 +133,14 @@ for (const type of FEATURE_TYPES) {
 
 const count = fetchSchemas();
 const catalog = writeCatalog();
+// ERML and the GeoSciML Extension in one schema set
+const wrapper = join(CACHE, 'erml-gsmle.xsd');
+writeFileSync(wrapper, `<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <import namespace="http://xmlns.earthresourceml.org/EarthResource/3.0" schemaLocation="${pathToFileURL(XSD).href}"/>
+  <import namespace="http://www.opengis.net/gsml/4.1/GeoSciML-Extension" schemaLocation="${EXTENSION}"/>
+</schema>
+`);
 const out = keep ? resolve(keep) : mkdtempSync(join(tmpdir(), 'erml-gml-'));
 mkdirSync(out, { recursive: true });
 const files = features.map((f) => {
@@ -142,7 +155,7 @@ const failures = [];
 const BATCH = 150;
 for (let i = 0; i < files.length; i += BATCH) {
   const batch = files.slice(i, i + BATCH);
-  const result = spawnSync('xmllint', ['--noout', '--nonet', '--schema', XSD, ...batch], {
+  const result = spawnSync('xmllint', ['--noout', '--nonet', '--schema', wrapper, ...batch], {
     encoding: 'utf8',
     env: { ...process.env, XML_CATALOG_FILES: catalog },
     maxBuffer: 64 * 1024 * 1024,
@@ -151,6 +164,7 @@ for (let i = 0; i < files.length; i += BATCH) {
   for (const line of result.stderr.split('\n')) {
     if (!line || line.endsWith(' validates')) continue;
     if (/fails to validate$/.test(line)) continue;
+    if (/Schemas parser warning .*Skipping import of schema/.test(line)) continue; // one schema reached by two URLs
     failures.push(line.replace(`${out}/`, ''));
   }
   if (result.status !== 0 && !failures.length) failures.push(result.stderr.trim() || `xmllint exited with ${result.status}`);

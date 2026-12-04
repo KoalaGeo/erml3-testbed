@@ -11,12 +11,13 @@
  * - links that ERML records in both directions agree (parent/child, mine/activity, plant/mine, ...)
  * - references by gml:id (commodityOfInterest) point at a commodity in the dataset
  * - every vocabulary term is in vocabularies.json, with its label as the title
+ * - every geologic unit in the lexicon that a feature points at is titled with its lexicon name
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CLASSES, DATA_FILES, FEATURE_TYPES, IDENTIFIER_BASE, VOCABULARY_FILE, classOf } from '../ui/src/app/erml-schema.ts';
+import { CLASSES, DATA_FILES, FEATURE_TYPES, IDENTIFIER_BASE, LEXICON_FILE, VOCABULARY_FILE, classOf } from '../ui/src/app/erml-schema.ts';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = process.argv[2] ?? join(ROOT, 'ui', 'public', 'data');
@@ -44,7 +45,9 @@ for (const featureType of FEATURE_TYPES) {
   }
   if (collection.type !== 'FeatureCollection') fail(file, 'not a FeatureCollection');
   if (collection.featureType !== featureType) fail(file, `featureType should be ${featureType}`);
-  if (typeof collection.synthetic !== 'boolean') fail(file, '"synthetic" must be true or false');
+  if (!Array.isArray(collection.sources) || !collection.sources.length || collection.sources.some((s) => !s?.id || !s.title || !s.licence)) {
+    fail(file, '"sources" must list each source with id, title and licence');
+  }
   if (!Array.isArray(collection.features)) {
     fail(file, 'no features array');
     continue;
@@ -59,6 +62,12 @@ try {
   vocab = JSON.parse(readFileSync(join(DATA, VOCABULARY_FILE), 'utf8'));
 } catch (e) {
   fail(VOCABULARY_FILE, `cannot read: ${e.message}`);
+}
+let lexicon = { units: {} };
+try {
+  lexicon = JSON.parse(readFileSync(join(DATA, LEXICON_FILE), 'utf8'));
+} catch (e) {
+  fail(LEXICON_FILE, `cannot read: ${e.message}`);
 }
 
 // ---------------------------------------------------------------- structure
@@ -89,7 +98,7 @@ function checkValue(prop, v, where, nested) {
     case 'string': if (typeof v !== 'string' || !v.trim()) fail(where, 'expected a non-empty string'); break;
     case 'boolean': if (typeof v !== 'boolean') fail(where, 'expected true or false'); break;
     case 'integer': if (!Number.isInteger(v)) fail(where, 'expected an integer'); break;
-    case 'term': case 'link': checkRef(v, where); break;
+    case 'term': case 'link': case 'external': checkRef(v, where); break;
     case 'local': checkRef(v, where, { local: true }); break;
     case 'category': checkRef(v, where, { needHref: false }); break;
     case 'quantity':
@@ -112,7 +121,10 @@ function checkValue(prop, v, where, nested) {
       if (validDate(v.begin) && validDate(v.end) && v.begin > v.end) fail(where, 'begin is after end');
       break;
     case 'citation':
-      if (!isObject(v) || typeof v.title !== 'string' || !v.title) fail(where, 'expected { title }');
+      if (!isObject(v) || typeof v.title !== 'string' || !v.title) { fail(where, 'expected { title }'); break; }
+      for (const key of Object.keys(v)) if (!['title', 'otherCitationDetails', 'onlineResource'].includes(key)) fail(where, `citation has no member "${key}"`);
+      if (v.otherCitationDetails !== undefined && (typeof v.otherCitationDetails !== 'string' || !v.otherCitationDetails.trim())) fail(where, 'otherCitationDetails must be a non-empty string');
+      if (v.onlineResource !== undefined && !URI.test(v.onlineResource)) fail(where, `onlineResource "${v.onlineResource}" is not a URL`);
       break;
     case 'object': {
       if (!isObject(v)) { fail(where, 'expected an object'); break; }
@@ -128,7 +140,9 @@ function checkValue(prop, v, where, nested) {
 function checkObject(def, value, where, nested, hasClass = false) {
   const allowed = new Set(def.props.map((p) => p.key));
   if (def.feature) ['id', 'identifier', 'name'].forEach((k) => allowed.add(k));
+  if (def.feature || def.generatedId) allowed.add('description');
   if (hasClass) allowed.add('class');
+  if (value.description !== undefined && (typeof value.description !== 'string' || !value.description.trim())) fail(where, 'description must be a non-empty string');
   for (const key of Object.keys(value)) {
     if (!allowed.has(key)) fail(where, `${def.name} has no member "${key}"`);
   }
@@ -138,6 +152,10 @@ function checkObject(def, value, where, nested, hasClass = false) {
     const at = `${where}.${prop.key}`;
     if (v === undefined) {
       if (prop.min > 0) fail(where, `${def.name} needs "${prop.key}"`);
+      continue;
+    }
+    if (v === null && prop.kind !== 'instant') {
+      if (!prop.nillable) fail(at, 'null is not allowed here');
       continue;
     }
     if (prop.max > 1) {
@@ -181,7 +199,7 @@ for (const { file, feature: f } of features) {
 
 const list = (v) => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
 const hrefs = (v) => list(v).map((r) => r?.href);
-const VOCAB_HOSTS = /^http:\/\/(resource\.geosciml\.org\/classifier\/|example\.org\/erml3-test\/vocab\/)/;
+const VOCAB_HOSTS = /^(http:\/\/(resource\.geosciml\.org\/classifier\/|example\.org\/erml3-test\/vocab\/)|https:\/\/pid\.geoscience\.gov\.au\/def\/voc\/)/;
 
 /** Calls visit(def, prop, value, where) for every property value in a feature, nested objects included. */
 function walk(def, value, where, visit) {
@@ -228,6 +246,9 @@ for (const { file, feature: f } of features) {
       const found = nested.get(owner)?.get(id);
       if (!found) fail(at, `${ref.href} does not resolve to an object in the dataset`);
       else if (LOCAL_TARGETS[prop.key] && found !== LOCAL_TARGETS[prop.key]) fail(at, `${ref.href} is a ${found}, expected ${LOCAL_TARGETS[prop.key]}`);
+    } else if (prop.kind === 'external' && typeof ref.href === 'string') {
+      const unit = lexicon.units?.[ref.href];
+      if (unit && ref.title !== unit.name) fail(at, `title "${ref.title}" is not the lexicon name "${unit.name}"`);
     } else if ((prop.kind === 'term' || prop.kind === 'category') && typeof ref.href === 'string' && VOCAB_HOSTS.test(ref.href)) {
       const concept = vocab.concepts[ref.href];
       if (!concept) fail(at, `${ref.href} is not in ${VOCABULARY_FILE}`);

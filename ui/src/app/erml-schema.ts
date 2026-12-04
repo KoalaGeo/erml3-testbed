@@ -10,11 +10,12 @@
  * Node's type stripping: type-only imports, no enums, no runtime dependencies.
  */
 
-export type Prefix = 'er' | 'gsmlb' | 'gml' | 'swe' | 'cit' | 'gco' | 'xlink' | 'xsi';
+export type Prefix = 'er' | 'gsmlb' | 'gsmle' | 'gml' | 'swe' | 'cit' | 'gco' | 'xlink' | 'xsi';
 
 export const NS: Record<Prefix, string> = {
   er: 'http://xmlns.earthresourceml.org/EarthResource/3.0',
   gsmlb: 'http://www.opengis.net/gsml/4.1/GeoSciML-Basic',
+  gsmle: 'http://www.opengis.net/gsml/4.1/GeoSciML-Extension',
   gml: 'http://www.opengis.net/gml/3.2',
   swe: 'http://www.opengis.net/swe/2.0',
   cit: 'http://standards.iso.org/iso/19115/-3/cit/1.0',
@@ -27,6 +28,8 @@ export const NS: Record<Prefix, string> = {
  * How a JSON value is written:
  * - term       { href, title }        gml:ReferenceType (vocabulary term)
  * - link       { href, title }        association to another feature by its gml:identifier
+ * - external   { href, title }        a feature outside the dataset by its URI (a stratigraphic unit,
+ *                                     a geological province), written by reference
  * - local      { href, title }        reference to an object by gml:id: "#id" in the same feature,
  *                                     "<identifier>#id" in another feature of the dataset
  * - category   { href?, title? }      swe:Category (swe:identifier, swe:label)
@@ -35,12 +38,16 @@ export const NS: Record<Prefix, string> = {
  * - gsmlRange  { min, max, uom }      gsmlb:GSML_QuantityRange (adds lowerValue and upperValue)
  * - instant    "YYYY-MM-DD" | null    gml:TimeInstant; null: xsi:nil, nilReason "unknown"
  * - period     { begin, end }         gml:TimePeriod; null: unknown, "now": ongoing
- * - citation   { title }              cit:CI_Citation
+ * - citation   { title, otherCitationDetails?, onlineResource? }   cit:CI_Citation (onlineResource: a URL)
  * - object     { ... }                a nested object of one of `classes` (choice by its "class" member)
+ *
+ * Features and objects with a gml:id (`feature`, `generatedId`) may also have "description", written
+ * as gml:description. A property marked `nillable` may be null: xsi:nil with nilReason "missing"
+ * (an instant: "unknown").
  */
 export type ValueKind =
   | 'string' | 'boolean' | 'integer'
-  | 'term' | 'link' | 'local' | 'category' | 'quantity' | 'range' | 'gsmlRange' | 'instant' | 'period' | 'citation'
+  | 'term' | 'link' | 'external' | 'local' | 'category' | 'quantity' | 'range' | 'gsmlRange' | 'instant' | 'period' | 'citation'
   | 'object';
 
 export interface PropertyDef {
@@ -129,9 +136,10 @@ export const CLASSES: Record<string, ClassDef> = {
       p('observationMethod', 'gsmlb', 'category', 0, MANY),
       obj('occurrence', 'gsmlb', ['MappedFeature'], 0, MANY),
       p('purpose', 'gsmlb', 'string', 0, 1),
+      obj('relatedFeature', 'gsmlb', ['GeologicFeatureRelation'], 0, MANY),
       obj('geologicHistory', 'gsmlb', ['GeologicEvent'], 0, MANY),
       // er:EarthResource
-      obj('composition', 'er', ['EarthResourceMaterial'], 1, MANY),
+      { ...obj('composition', 'er', ['EarthResourceMaterial'], 1, MANY), nillable: true },
       obj('dimension', 'er', ['EarthResourceDimension'], 0, 1),
       p('expression', 'er', 'category', 0, MANY),
       p('form', 'er', 'category', 0, MANY),
@@ -157,6 +165,15 @@ export const CLASSES: Record<string, ClassDef> = {
       p('observationMethod', 'gsmlb', 'category', 0, MANY),
       p('positionalAccuracy', 'gsmlb', 'quantity', 0, 1),
       p('mappingFrame', 'gsmlb', 'term', 0, 1),
+    ],
+  },
+  GeologicFeatureRelation: {
+    name: 'GeologicFeatureRelation', ns: 'gsmle', generatedId: true, props: [
+      // gsmlb:AbstractFeatureRelation: the target
+      p('relatedFeature', 'gsmlb', 'external', 1, 1),
+      p('relationship', 'gsmle', 'term', 0, 1, { synthetic: true }),
+      p('sourceRole', 'gsmle', 'term', 0, 1),
+      p('targetRole', 'gsmle', 'term', 0, 1, { synthetic: true }),
     ],
   },
   GeologicEvent: {
@@ -404,8 +421,20 @@ export const DATA_FILES: Record<FeatureTypeName, string> = {
 /** The vocabulary file: labels, definitions, hierarchy and ICS ages for every term the data uses. */
 export const VOCABULARY_FILE = 'vocabularies.json';
 
+/** The geologic unit lexicon: the stratigraphic units that relatedFeature points at, by URI. */
+export const LEXICON_FILE = 'geologic-units.json';
+
 /** Every gml:identifier in the dataset starts with this. */
 export const IDENTIFIER_BASE = 'http://example.org/erml3-test/id/';
+
+/** Features built from Geoscience Australia data have identifiers under this; the rest are synthetic. */
+export const GA_IDENTIFIER_BASE = `${IDENTIFIER_BASE}ga/`;
+
+/** Where a feature's values come from, read from its identifier. */
+export type Provenance = 'ga' | 'synthetic';
+export function provenanceOf(identifier: string): Provenance {
+  return identifier.startsWith(GA_IDENTIFIER_BASE) ? 'ga' : 'synthetic';
+}
 
 /** Coordinate reference system of the GeoJSON geometry, as written to gml:Point/@srsName. */
 export const SRS_NAME = 'http://www.opengis.net/def/crs/OGC/1.3/CRS84';
@@ -423,14 +452,51 @@ export interface ErmlFeature {
   properties: { identifier: string; name: string; [key: string]: unknown };
 }
 
+/** A source of the dataset's values, with its licence (named in every collection). */
+export interface DataSource {
+  id: Provenance;
+  title: string;
+  url?: string;
+  licence: string;
+  attribution?: string;
+}
+
 /** One dataset file: a GeoJSON FeatureCollection of a single ERML feature type. */
 export interface ErmlCollection {
   type: 'FeatureCollection';
   featureType: FeatureTypeName;
   name: string;
   description: string;
-  synthetic: boolean;
+  sources: DataSource[];
   features: ErmlFeature[];
+}
+
+/** A unit of the geologic unit lexicon (Australian Stratigraphic Units Database, via GA's WFS). */
+export interface LexiconUnit {
+  name: string;
+  /** ASUD stratigraphic number */
+  stratno: number;
+  rank?: string;
+  unitType?: string;
+  description?: string;
+  lithology?: string;
+  /** CGI lithology URI */
+  representativeLithology?: string;
+  /** ICS unit URIs */
+  olderAge?: string;
+  youngerAge?: string;
+  /** numeric ages in Ma */
+  olderMa?: number;
+  youngerMa?: number;
+  history?: string;
+  parents?: string[];
+  state?: string;
+}
+
+export interface Lexicon {
+  description: string;
+  source: string;
+  units: Record<string, LexiconUnit>;
 }
 
 /** A concept in vocabularies.json. ICS units add ages (Ma), rank, colour, chart order and labels. */

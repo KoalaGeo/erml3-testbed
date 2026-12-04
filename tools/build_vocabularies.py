@@ -23,6 +23,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -30,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'ui' / 'public' / 'data' / 'vocabularies.json'
 SYNTHETIC = ROOT / 'tools' / 'synthetic-vocabularies.json'
+GA = ROOT / 'tools' / 'ga'
 
 GA_COMMIT = 'a023e01ee64076f9db768ee32e4c20321c783d55'
 GA_BASE = f'https://raw.githubusercontent.com/GeoscienceAustralia/geosciml.org/{GA_COMMIT}/resource/static/vocabulary/'
@@ -75,6 +77,14 @@ SOURCES = [
         'publisher': 'International Commission on Stratigraphy',
         'url': 'https://stratigraphy.org/chart',
         'retrieved': f'https://github.com/i-c-stratigraphy/chart/tree/{ICS_COMMIT}',
+        'licence': 'CC BY 4.0',
+    },
+    {
+        'id': 'ga',
+        'title': 'Geoscience Australia deposit compilation and ERML 2.0 services',
+        'publisher': 'Geoscience Australia',
+        'url': 'https://pid.geoscience.gov.au/dataset/ga/149917',
+        'retrieved': 'tools/ga/ (harvested by tools/harvest_ga.py)',
         'licence': 'CC BY 4.0',
     },
     {
@@ -369,6 +379,56 @@ def read_synthetic(schemes: dict, concepts: dict) -> None:
             concepts[f"{base}{scheme['id']}/{c['slug']}"] = entry
 
 
+# ---------------------------------------------------------------- Geoscience Australia
+
+GA_CLASSIFICATION = 'http://example.org/erml3-test/vocab/deposit-classification'
+GA_LOCATION_METHOD = 'https://pid.geoscience.gov.au/def/voc/ga/LocationMethod'
+
+
+def slug(code, label: str) -> str:
+    """'10102', 'Fluvial placer tin ± niobium' → '10102-fluvial-placer-tin-niobium' (codes alone repeat in the source)."""
+    plain = unicodedata.normalize('NFKD', label).encode('ascii', 'ignore').decode().lower()
+    return f"{code}-{re.sub(r'[^a-z0-9]+', '-', plain).strip('-')}"
+
+
+def read_ga(schemes: dict, concepts: dict) -> None:
+    """Schemes from the harvested GA sources in tools/ga: the deposit classification of the compilation
+    (Appendix C, given test bed URIs because it has none) and GA's location methods (GA URIs, with the
+    labels the ERML 2.0 services publish)."""
+    records = json.loads((GA / 'classification.json').read_text('utf-8'))['records']
+    schemes[GA_CLASSIFICATION] = {
+        'title': 'Deposit classification (Geoscience Australia compilation)',
+        'description': 'Deposit environments, groups and types of Appendix C of "Geological setting, age and endowment of major '
+                       'Australian mineral deposits - a compilation (2024 update)" (eCat 149917). The classes are GA\'s; the URIs are '
+                       'minted by the test bed because the classification is not published as a vocabulary. Used by er:mineralDepositType.',
+        'source': 'ga', 'synthetic': True,
+    }
+    for r in records:
+        env = f"{GA_CLASSIFICATION}/{slug(r['DE_Code'], r['Deposit_Environment'])}"
+        group = f"{GA_CLASSIFICATION}/{slug(r['DG_Code'], r['Deposit_Group'])}"
+        concepts.setdefault(env, {'label': r['Deposit_Environment'], 'scheme': GA_CLASSIFICATION,
+                                  'definition': f"Deposit environment {r['DE_Code']} of the GA deposit classification."})
+        concepts.setdefault(group, {'label': r['Deposit_Group'], 'scheme': GA_CLASSIFICATION, 'broader': [env],
+                                    'definition': f"Deposit group {r['DG_Code']} of the GA deposit classification, in the environment {r['Deposit_Environment']}."})
+        concepts[f"{GA_CLASSIFICATION}/{slug(r['DT_Code'], r['Deposit_Type'])}"] = {
+            'label': r['Deposit_Type'], 'scheme': GA_CLASSIFICATION, 'broader': [group],
+            'definition': f"Deposit type {r['DT_Code']} of the GA deposit classification, in the group {r['Deposit_Group']} "
+                          f"({r['Deposit_Environment']}).",
+        }
+
+    schemes[GA_LOCATION_METHOD] = {
+        'title': 'Location method (Geoscience Australia)',
+        'description': 'How GA located a mine or mineral occurrence. GA URIs, with the labels published in the GA ERML 2.0 services '
+                       '(the vocabulary itself is at vocabs.ga.gov.au).',
+        'source': 'ga',
+    }
+    for name in ['mineral-occurrences.json', 'mines.json', 'mining-activities.json']:
+        for r in json.loads((GA / name).read_text('utf-8'))['records']:
+            method = r.get('locationMethod') or {}
+            if method.get('href', '').startswith(GA_LOCATION_METHOD + '/') and method.get('title'):
+                concepts[method['href']] = {'label': method['title'], 'scheme': GA_LOCATION_METHOD}
+
+
 # ---------------------------------------------------------------- main
 
 def build(cache: Path | None) -> dict:
@@ -381,6 +441,7 @@ def build(cache: Path | None) -> dict:
     if read_ics(fetch(ICS_URL, cache), schemes, concepts) < 100:
         raise SystemExit('ICS chart: too few units read; has the Turtle layout changed?')
     read_synthetic(schemes, concepts)
+    read_ga(schemes, concepts)
 
     # Drop concepts whose scheme is unknown or that never got a label, and dangling broader links.
     concepts = {u: c for u, c in concepts.items() if c.get('label') and c.get('scheme') in schemes}
