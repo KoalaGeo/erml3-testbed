@@ -416,6 +416,33 @@ def read_ga(schemes: dict, concepts: dict) -> None:
                           f"({r['Deposit_Environment']}).",
         }
 
+    # Appendix A also uses some types (and groups) that Appendix C words differently or leaves out: add
+    # them under their group, so every deposit's classification is a term.
+    labels = {(concepts[u]['label'], concepts[concepts[u]['broader'][0]]['label']): u
+              for u in concepts if u.startswith(GA_CLASSIFICATION + '/') and concepts[u].get('broader')}
+    environments = {c['label']: u for u, c in concepts.items() if u.startswith(GA_CLASSIFICATION + '/') and 'broader' not in c}
+    code = lambda uri: uri.rsplit('/', 1)[1].split('-', 1)[0]
+    for row in json.loads((GA / 'deposits.json').read_text('utf-8'))['records']:
+        slots = [('Principal deposit environment', 'Principal deposit group', 'Principal deposit type')]
+        slots += [(f'Deposit environment {n}', f'Deposit group {n}', f'Deposit type {n}') for n in (1, 2, 3)]
+        for e_key, g_key, t_key in slots:
+            env, group, kind = (' '.join(str(row.get(k) or '').split()) for k in (e_key, g_key, t_key))
+            if not kind or 'Unknown' in (env, group, kind) or (kind, group) in labels:
+                continue
+            group_uri = labels.get((group, env)) or next((u for (g, _), u in labels.items() if g == group and concepts[u]['broader'][0] in environments.values()), None)
+            if not group_uri:
+                env_uri = environments.get(env)
+                if not env_uri or not group:
+                    continue
+                group_uri = f"{GA_CLASSIFICATION}/{slug(code(env_uri), group)}"
+                concepts[group_uri] = {'label': group, 'scheme': GA_CLASSIFICATION, 'broader': [env_uri],
+                                       'definition': f'Deposit group used in Appendix A of the compilation (not listed in Appendix C), in the environment {env}.'}
+                labels[(group, env)] = group_uri
+            uri = f"{GA_CLASSIFICATION}/{slug(code(group_uri), kind)}"
+            concepts[uri] = {'label': kind, 'scheme': GA_CLASSIFICATION, 'broader': [group_uri],
+                             'definition': f"Deposit type used in Appendix A of the compilation (not listed in Appendix C), in the group {group}."}
+            labels[(kind, group)] = uri
+
     schemes[GA_LOCATION_METHOD] = {
         'title': 'Location method (Geoscience Australia)',
         'description': 'How GA located a mine or mineral occurrence. GA URIs, with the labels published in the GA ERML 2.0 services '

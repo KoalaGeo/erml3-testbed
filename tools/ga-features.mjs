@@ -30,18 +30,18 @@ const NIL = 'http://www.opengis.net/def/nil/';
 /** Commodity symbols and names in the GA sources → CGI commodity-code slugs. */
 const COMMODITY = {
   Ag: 'silver', Al: 'aluminium', Al2O3: 'alumina', HPA: 'alumina', As: 'arsenic', Au: 'gold', BaSO4: 'baryte', Be: 'beryllium',
-  Bi: 'bismuth', Bx: 'bauxite', CaF2: 'fluorite', Cd: 'cadmium', Ce2O3: 'cerium', Co: 'cobalt', Cr: 'chromium', Cr2O3: 'chromium',
+  Bi: 'bismuth', Bx: 'bauxite', CaF2: 'fluorite', Cd: 'cadmium', Ce2O3: 'cerium', CeO2: 'cerium', Co: 'cobalt', Cr: 'chromium', Cr2O3: 'chromium',
   Cr2O5: 'chromium', Cs: 'cesium', Cs2O: 'cesium', Cu: 'copper', Diamond: 'diamond', Diamonds: 'diamond', Dmd: 'diamond',
   Dy2O3: 'dysprosium', Er2O3: 'erbium', Eu2O3: 'europium', F: 'fluorine', Fe: 'iron-ore', FeOre: 'iron-ore', Feox: 'iron-oxide',
   Fl: 'fluorite', Ga: 'gallium', Gd2O3: 'gadolinium', Ge: 'germanium', Graphite: 'graphite', Grfl: 'graphite', Hem: 'hematite',
   Hf: 'hafnium', HfO2: 'hafnium', Ho2O3: 'holmium', Ilm: 'ilmenite', In: 'indium', Ir: 'iridium', K: 'potassium', K2SO4: 'potash',
   'Sulfate of potash': 'potash', La2O3: 'lanthanum', Leu: 'leucoxene', Li: 'lithium', Li2O: 'lithium-oxide', Lu2O3: 'lutetium',
   Mag: 'magnetite', Mg: 'magnesium', MgO: 'magnesia', Mgs: 'magnesite', Mn: 'manganese', MnOre: 'manganese-ore', Mnz: 'monazite',
-  Monazite: 'monazite', Mo: 'molybdenum', NaCl: 'salt', Nb: 'niobium', Nb2O5: 'niobium-pentoxide', Nd2O3: 'neodymium', Ni: 'nickel',
+  Monazite: 'monazite', Mo: 'molybdenum', MoO3: 'molybdenum', NaCl: 'salt', Nb: 'niobium', Nb2O5: 'niobium-pentoxide', Nd2O3: 'neodymium', Ni: 'nickel',
   Os: 'osmium', P: 'phosphorous', P2O5: 'phosphorous-pentoxide', Pb: 'lead', Pd: 'palladium', PGE: 'platinum-group',
-  Phos: 'phosphate-rock', Pr2O3: 'praseodymium', Pt: 'platinum', Rb: 'rubidium', Rb2O: 'rubidium', Re: 'rhenium',
+  Phos: 'phosphate-rock', Pr2O3: 'praseodymium', Pr6O11: 'praseodymium', Pt: 'platinum', Rb: 'rubidium', Rb2O: 'rubidium', Re: 'rhenium',
   REE: 'rare-earth-element', REO: 'rare-earth-oxide', Rh: 'rhodium', Rt: 'rutile', S: 'sulphur', Sb: 'antimony', Sc: 'scandium',
-  Se: 'selenium', Sm2O3: 'samarium', Sn: 'tin', SnO2: 'tin', Ta: 'tantalum', Ta2O5: 'tantalum-pentoxide', Tb2O3: 'terbium',
+  Se: 'selenium', Sm2O3: 'samarium', Sn: 'tin', SnO2: 'tin', Ta: 'tantalum', Ta2O5: 'tantalum-pentoxide', Tb2O3: 'terbium', Tb4O7: 'terbium',
   Te: 'tellurium', Th: 'thorium', ThO2: 'thorium', Ti: 'titanium', TiO2: 'titanium', Tm2O3: 'thulium', U: 'uranium',
   U3O8: 'uranium-oxide', V: 'vanadium', V2O5: 'vanadium-pentoxide', W: 'tungsten', WO3: 'tungsten', Y: 'yttrium',
   Y2O3: 'yttrium-oxide', Yb2O3: 'ytterbium', Zn: 'zinc', Zr: 'zirconium', ZrO2: 'zirconia', Zrn: 'zircon',
@@ -190,7 +190,7 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
   function depositType(group, type) {
     const found = classification.get(tidy(type)) ?? [];
     const hit = found.find((c) => c.parent === tidy(group)) ?? (found.length === 1 ? found[0] : undefined);
-    if (!hit && type) note('deposit type', `${group} / ${type}`);
+    if (!hit && type && tidy(type) !== 'Unknown') note('deposit type', `${group} / ${type}`);
     return hit ? term(hit.href) : undefined;
   }
 
@@ -434,7 +434,7 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
       ...(types.length ? { classification: { mineralDepositType: types } } : {}),
     };
     if (!commodityDescription.length) {
-      note('deposit without commodities', name);
+      note('deposits with no commodity (left out)', 'count');
       continue;
     }
     const supergene = events.filter((s) => s.n > 1 && tidy(s.environment) === 'Erosional and supergene' && SUPERGENE_GROUPS.has(tidy(s.group)));
@@ -585,7 +585,7 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
   for (const r of load('mining-activities.json')) {
     const deposit = depositOf(r.deposit);
     const mine = mineByEno.get(r.associatedMine);
-    if (!deposit || !mine) { note('activity without deposit or mine', r.eno); continue; }
+    if (!deposit || !mine) { note('mining activities whose deposit or mine is not in the dataset (left out)', 'count'); continue; }
     const begin = isoDate(r.begin) === '1900-01-01' ? null : isoDate(r.begin);
     const end = isoDate(r.end);
     const location = { id: `ga.miningactivity.${r.eno}.location` };
@@ -680,7 +680,7 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
       for (const a of activities) if (deposit && a.internal.deposit === deposit) fed.add(a.internal.mine);
     }
     const status = PLANT_STATUS[r.PLANT_STATUS];
-    if (!fed.size || !status || !Number.isFinite(r.LONG_GDA94)) { note('plant not linked to a mine', r.PLANT_NAME); continue; }
+    if (!fed.size || !status || !Number.isFinite(r.LONG_GDA94)) { note('processing plants fed by no mine in the dataset (left out)', r.PLANT_NAME); continue; }
     const served = [...fed].sort((a, b) => a.id.localeCompare(b.id));
     const name = tidy(r.PLANT_NAME);
     const id = `ga.processingplant.${r.ENO}`;
