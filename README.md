@@ -33,6 +33,7 @@ No server, database or API key is needed: the data is in `ui/public/data`.
 | **ICS chart strip** | Eons, eras and periods in the official colours, a histogram of mineralisation ages, labels in 12 languages; click a unit to filter |
 | **Feature overview** | GA descriptions, host and associated units with their ASUD entry, geologic history on the time scale, resource and reserve estimates by category, mine status timeline, orientation compass, process flow, products, waste and linked sources |
 | **Full record** | Every ERML property of the feature in schema order, and the ones it leaves empty |
+| **Resource analysis** | Resource and reserve totals by year for a deposit and its descendants, or for everything on the map, computed in the browser from `er:oreEstimate` (ported from upstream's WPS process) |
 | **Linked data** | The value chain around a feature as a graph, with the ERML association properties |
 | **GML and JSON** | The ERML 3.0 GML document for any feature (validated against the XSDs in CI), and its JSON |
 | **ERML model** | All 36 classes and their properties, with how often the dataset fills each and which vocabularies they use |

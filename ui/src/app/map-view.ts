@@ -150,10 +150,16 @@ export class MapView {
     map.keyboard.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
+    const keepBounds = () => {
+      const b = map.getBounds();
+      this.state.viewBounds.set([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+    };
     map.on('load', () => {
       for (const { id, image } of icons()) map.addImage(id, image, { pixelRatio: IMAGE_PIXEL_RATIO });
       this.ready.set(true);
+      keepBounds();
     });
+    map.on('moveend', keepBounds);
     map.on('click', (e) => this.identify([e.point.x, e.point.y]));
     map.on('mousemove', (e) => {
       const hit = this.query([e.point.x, e.point.y])[0];

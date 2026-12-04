@@ -50,6 +50,8 @@ erml3-testbed/
 │   │   ├── config.ts               # paths, layers, colour classes, languages
 │   │   ├── map-data.ts / map-style.ts / map-view.ts   # map GeoJSON, style and icons, component
 │   │   ├── overviews.ts, charts.ts # curated feature overviews, SVG charts
+│   │   ├── resource-totals.ts      # resource totals by year (port of upstream's WPS; also runs in Node)
+│   │   ├── resource-analysis.ts    # the Analyse resources dialog and its chart (lazy)
 │   │   ├── record-view.ts          # full record driven by the class table
 │   │   ├── relation-graph.ts       # value-chain graph
 │   │   ├── code-view.ts            # GML and JSON views
@@ -130,6 +132,7 @@ erml3-testbed/
 | Adding a vocabulary scheme | `tools/build_vocabularies.py` or `tools/synthetic-vocabularies.json`, rebuild, `vocabularies.md` |
 | Mapping another GA value or layer | `tools/harvest_ga.py` (if new fields), `tools/ga-features.mjs`, regenerate, `data-sources.md`, `known-issues.md` |
 | Showing a property in a curated overview | `erml-view.ts` (reader), `overviews.ts`, `docs/3-features/feature-information.md` |
+| Changing the resource totals | `resource-totals.ts` (keep upstream's rules), `docs/3-features/resource-analysis.md` |
 | Changing colours or map classes | `config.ts`, `map-data.ts` (legend), `map-style.ts` |
 | Adding a map layer | `config.ts` (`OVERLAYS`), `map-data.ts`, `map-style.ts` (`SOURCES`, `OVERLAY_LAYERS`) |
 | Adding a filter or shared UI state | `state.service.ts` (`Filters`, `visible`), `explore-panel.ts` |

@@ -2,7 +2,7 @@
  * Curated views of each feature type for the information pane. Every section is headed with the
  * ERML property it shows, so the page doubles as a guide to the model.
  */
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal } from '@angular/core';
 
 import { AgeChart, Compass, EstimateChart, Timeline, type TimelineRow } from './charts';
 import { STATUS_CLASSES, TYPE_LABELS } from './config';
@@ -17,6 +17,8 @@ import { StateService } from './state.service';
 import { TermChip } from './term-chip';
 
 const EXPLORATION_COLOURS = ['#af94e6', '#8a63d2', '#5b1eb3', '#3b0f8a', '#2c0875'];
+/** dated ore estimates the overview shows before "Show all" */
+const NEWEST_ESTIMATES = 3;
 
 // ---------------------------------------------------------------- shared pieces
 
@@ -251,7 +253,15 @@ export class Production {
       }
     </section>
 
-    @for (o of estimates(); track o.id) {
+    @if (analysable()) {
+      <section class="sec">
+        <h3>Resources over time <span class="el">er:oreEstimate</span></h3>
+        <p class="sub">{{ analysable() }} dated estimates on this occurrence@if (p.child) { and its descendants }.
+          <button type="button" class="btn" (click)="state.analysis.set({ occurrence: feature().properties.identifier })">Analyse resources</button></p>
+      </section>
+    }
+
+    @for (o of shownEstimates(); track o.id) {
       <section class="sec">
         <h3>Ore estimate {{ o.date ?? '' }} <span class="el">er:oreEstimate → er:OreMeasureObservation</span></h3>
         <p class="sub"><app-term [ref]="o.classificationMethod" />
@@ -261,6 +271,10 @@ export class Production {
         </p>
         <app-estimate-chart [observation]="o" />
       </section>
+    }
+    @if (hiddenEstimates()) {
+      <p class="sub">{{ hiddenEstimates() }} earlier estimates
+        <button type="button" class="btn small" (click)="allEstimates.set(true)">Show all</button></p>
     }
 
     <section class="sec">
@@ -346,7 +360,32 @@ export class OccurrenceOverview {
   protected firstOf(r: Json, index: number): boolean {
     return this.relations().findIndex((o) => o['relatedFeature']?.href === r['relatedFeature']?.href) === index;
   }
+  protected readonly state = inject(StateService);
+  private readonly data = inject(DataService);
   protected readonly estimates = computed(() => estimates(this.feature()));
+  /** the newest estimates and any undated ones (such as endowment); the rest on request */
+  protected readonly allEstimates = linkedSignal({ source: this.feature, computation: () => false });
+  private readonly dated = computed(() => this.estimates().filter((o) => o['date']));
+  protected readonly shownEstimates = computed(() =>
+    this.allEstimates() ? this.estimates() : [...this.dated().slice(0, NEWEST_ESTIMATES), ...this.estimates().filter((o) => !o['date'])],
+  );
+  protected readonly hiddenEstimates = computed(() => (this.allEstimates() ? 0 : Math.max(0, this.dated().length - NEWEST_ESTIMATES)));
+  /** dated estimates on the occurrence and its descendants, which the resource analysis totals */
+  protected readonly analysable = computed(() => {
+    const data = this.data.data();
+    let count = 0;
+    const seen = new Set<string>();
+    const queue = [this.feature().properties.identifier];
+    while (queue.length) {
+      const id = queue.shift()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const f = data?.get(id);
+      count += arr<Json>(f?.properties['oreEstimate'] as Json).filter((o) => o['date']).length;
+      queue.push(...arr<Json>(f?.properties['child']).map((c) => String(c.href)));
+    }
+    return count;
+  });
   protected readonly plane = computed(() => arr<Json>(this.props()['planarOrientation'])[0]);
   protected readonly line = computed(() => arr<Json>(this.props()['linearOrientation'])[0]);
   protected readonly dimensions = computed(() => {

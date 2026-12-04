@@ -34,6 +34,9 @@
 | GA deposit classification and location method as vocabularies | ✅ | [vocabularies.md](../2-specification/vocabularies.md) |
 | Host and associated units as `gsmle:GeologicFeatureRelation`, with an ASUD lexicon | ✅ | 734 units |
 | Provenance in the UI: tags, source filter, GA credit, unit cards, linked sources | ✅ | [features](../3-features/README.md) |
+| Port upstream's *Analyse Resources* (`ResourceTotalsProcess`) to the browser | ✅ | [resource-analysis.md](../3-features/resource-analysis.md); same totals as upstream on 12,719 checks |
+| Keep every GA resource statement, so totals have a history | ✅ | 4,659 statements |
+| Merge upstream `main` (michaelsexton/erml3-testbed) | ✅ | GeoServer and WFS changes from `f9f5e62` not taken; this branch replaces them |
 | Check that Pages serves the larger dataset compressed | ❌ | [deployment.md](../5-technical/deployment.md#size) |
 | Review the mapping with GA | ❌ | Especially the deposit classification URIs and the workarounds in [known-issues.md](../5-technical/known-issues.md) |
 

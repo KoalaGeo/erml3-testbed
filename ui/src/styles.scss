@@ -303,3 +303,42 @@ a.ext::after { content: " ↗"; font-size: 0.75em; }
   p { margin: 0.2rem 0; color: var(--muted); }
 }
 .desc { font-size: 0.86rem; line-height: 1.45; margin: 0.2rem 0 0.7rem; }
+
+/* ---------------------------------------------------------------- resource analysis (dialog over the map) */
+
+dialog.analysis {
+  --inset: clamp(10px, calc(var(--area-width, 100vw) * 0.05), 40px);
+  box-sizing: border-box; position: fixed; margin: 0; padding: 0; border: 0; border-radius: 8px;
+  top: calc(var(--area-top, 0px) + var(--inset)); left: calc(var(--area-left, 0px) + var(--inset));
+  width: max(18rem, calc(var(--area-width, 100vw) - 2 * var(--inset)));
+  height: max(16rem, calc(var(--area-height, 100vh) - 2 * var(--inset)));
+  max-width: none; max-height: none; overflow: auto; background: var(--pane-bg); color: inherit;
+  box-shadow: 0 12px 40px rgba(20, 8, 60, 0.35);
+  &::backdrop { background: rgba(20, 8, 60, 0.18); }
+  header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    padding: 0.7rem 1.2rem; background: var(--cgi-indigo); color: #fff;
+    h2, p { margin: 0; color: inherit; } p { font-size: 0.85rem; opacity: 0.85; }
+  }
+  h3 { margin-top: 0.8rem; }
+  details { margin-top: 0.6rem; }
+  summary { cursor: pointer; color: var(--cgi-indigo); font-weight: 600; }
+}
+.analysis-body { max-width: 64rem; margin: 0 auto; padding: 0.6rem 1.2rem 1.4rem; }
+.analysis-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; margin: 0.4rem 0 0.6rem;
+  label { display: grid; gap: 0.15rem; font-size: 0.8rem; font-weight: 600; color: var(--cgi-indigo); }
+  select { font-weight: normal; padding: 0.15rem 0.3rem; border: 1px solid var(--line-strong); border-radius: 4px; }
+}
+.table-scroll { overflow-x: auto; }
+.analysis-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 0.4rem;
+  th, td { text-align: left; vertical-align: top; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); }
+  td:first-child { white-space: nowrap; }
+  td small { display: block; }
+  .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .parts { margin: 0; padding-left: 1rem; }
+}
+svg.trend { display: block; width: 100%; height: auto; max-height: 340px;
+  .grid { stroke: var(--line); } .axis { stroke: var(--muted); } .chart-tick { font-size: 11px; }
+}
+.trend-legend { list-style: none; padding: 0; margin: 0.3rem 0; display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-size: 0.8rem;
+  .swatch { border-radius: 50%; }
+}
