@@ -3,10 +3,11 @@
 | | |
 |---|---|
 | **status** | current |
-| **updated** | 2026-12-03 |
+| **updated** | 2026-12-04 |
 
-> Show what EarthResourceML 3.0 can carry, and how it joins up with community vocabularies, using a
-> fully attributed dataset that anyone can open in a browser with nothing installed.
+> Show what EarthResourceML 3.0 can carry, and how it joins up with community vocabularies, using
+> real Geoscience Australia data plus a synthetic set that fills the rest of the model, in a site
+> anyone can open in a browser with nothing installed.
 
 ---
 
@@ -21,6 +22,8 @@ questions about it are practical ones:
 - Does the model support the views people want: a resource statement by JORC category, a deposit's
   geologic history on the time scale, a mine's status history, a plant's process flow?
 - What does a client need to do to consume it?
+- Can a survey's existing data (here GA's national deposit compilation and ERML 2.0 services) be
+  carried into ERML 3.0, and what is lost or has to be worked around?
 
 The test bed answers these with working software. Each answer is visible in the UI and inspectable
 in the GML behind it.
@@ -36,16 +39,21 @@ in the GML behind it.
 
 ## What "in practice" means here
 
-1. **The whole model.** 35 ERML 3.0, GeoSciML Basic and SWE classes, 152 of 167 modelled
-   properties filled (see [coverage](../2-specification/erml-3.0-coverage.md)).
-2. **Real vocabularies.** Every coded value is a CGI, ERML or ICS URI with its published label,
-   definition and hierarchy; test bed vocabularies only fill gaps and are labelled synthetic.
-3. **Valid documents.** Every feature is written as ERML 3.0 GML and validated against the XSDs in CI.
-4. **No infrastructure.** The data is committed to the repository; the site is static.
+1. **Real data.** 1957 GA features (978 deposits with their mines, activities, plants and
+   metallogenic events) mapped to ERML 3.0, with host units linked to the Australian Stratigraphic
+   Units Database ([data-sources.md](../2-specification/data-sources.md)).
+2. **The whole model.** 36 ERML 3.0, GeoSciML and SWE classes, 159 of 172 modelled properties
+   filled; the synthetic set covers what GA has no source for
+   ([coverage](../2-specification/erml-3.0-coverage.md)).
+3. **Real vocabularies.** Every coded value is a CGI, ERML, ICS or GA URI with its published label,
+   definition and hierarchy; test bed vocabularies only fill gaps and are marked as such.
+4. **Valid documents.** Every feature is written as ERML 3.0 GML and validated against the XSDs in CI.
+5. **No infrastructure.** The data is committed to the repository; the site is static.
 
 ## Non-goals
 
-- Real data. Every name, place and figure is invented ([data-sources.md](../2-specification/data-sources.md)).
+- An authoritative copy of GA data. The GA features are a snapshot mapped by the test bed; GA's own
+  services and the compilation remain the source ([data-sources.md](../2-specification/data-sources.md)).
 - A production portal. There is no authentication, editing or live service.
 - A WFS. The test bed shows the information model and its encodings, not a service interface.
 

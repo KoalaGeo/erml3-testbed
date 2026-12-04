@@ -69,7 +69,9 @@ labels from `vocabularies.json` in the chosen language.
 | `gsmlb:GeologicEvent/gsmlb:olderNamedAge`, `youngerNamedAge` | `ics/ischart` |
 | `gsmlb:GeologicEvent/gsmlb:eventProcess`, `eventEnvironment` | `cgi/eventprocess`, `cgi/eventenvironment` |
 | `gsmlb:RockMaterial/gsmlb:lithology` | `cgi/lithology` |
-| `er:MineralDepositModel/er:mineralDepositType` | test bed `mineral-deposit-type` |
+| `er:MineralDepositModel/er:mineralDepositType` | GA `deposit-classification` (environment › group › type; URIs under `example.org`) |
+| `gsmle:GeologicFeatureRelation/gsmle:relationship`, `targetRole` | test bed `geologic-relationship`, `relation-role` |
+| `gsmlb:MappedFeature/gsmlb:observationMethod` (GA locations) | GA `LocationMethod` |
 
 The model panel in the UI lists the schemes used by every property (`Dataset.propTerms`).
 
@@ -84,7 +86,25 @@ The model panel in the UI lists the schemes used by every property (`Dataset.pro
 ```
 
 Named ages are the ICS units that contain the numeric bounds; the generator picks them with
-`unitAt(ma, rank)`. The event named "Mineralisation" (`/mineral/i`) gives a deposit its age in the UI.
+`unitAt(ma, rank)`. The UI dates a deposit by its mineralising event (`mineralisation()` in
+`erml-view.ts`): GA's primary event (description starting "Primary event"), else the synthetic
+event named "Mineralisation".
+
+## Host units and provinces (GA features)
+
+ERML 3.0 has no host-unit property, so GA occurrences use `gsmlb:relatedFeature` →
+`gsmle:GeologicFeatureRelation` (GeoSciML 4.1 Extension). The target is an `external` value: a GA
+stratigraphic unit PID (`http://pid.geoscience.gov.au/geologicFeature/au/SU<STRATNO>`) or an ASUD
+province page. `ui/public/data/geologic-units.json` describes each unit for the UI; it is not GML.
+
+```json
+{ "relatedFeature": { "href": "http://pid.geoscience.gov.au/geologicFeature/au/SU25744", "title": "Pillara Limestone" },
+  "relationship": { "href": ".../geologic-relationship/hosted-by", "title": "hosted by" },
+  "targetRole": { "href": ".../relation-role/host-unit", "title": "host unit" } }
+```
+
+Written as `<gsmlb:relatedFeature><gsmle:GeologicFeatureRelation gml:id="…">` with
+`gsmlb:relatedFeature xlink:href` (by reference), `gsmle:relationship` and `gsmle:targetRole`.
 
 ## Commodities and ore estimates
 

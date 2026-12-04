@@ -1,33 +1,41 @@
 # ERML 3.0 Test Bed Project Guide
 
-> EarthResourceML 3.0 in practice: a fully attributed synthetic dataset, joined to the CGI
-> vocabularies and the ICS chart, presented by a static MapLibre site with no server.
+> EarthResourceML 3.0 in practice: real Geoscience Australia data plus a synthetic set that fills the
+> rest of the model, joined to the CGI vocabularies, the ICS chart and GA's stratigraphic units,
+> presented by a static MapLibre site with no server.
 
 ## Project Overview
 
 A test bed and showcase for the EarthResourceML (ERML) 3.0 release candidate. Every feature type in
 the ERML value chain (mineral system → occurrence → mine → mining activity → processing activity →
-processing plant) is populated with invented but plausible data. Every coded value is a vocabulary
-URI: CGI and ERML SKOS terms, units of the International Chronostratigraphic Chart, or a small set
-of test bed schemes where no community vocabulary exists. The site reads the data straight from the
-repository, writes valid ERML 3.0 GML on demand, and shows how much a reader can do with the standard.
+processing plant) is populated. Most features are Geoscience Australia data (the eCat 149917 deposit
+compilation and GA's ERML 2.0 and `ama:` WFS layers) mapped to ERML 3.0 with real values only; a
+separate synthetic set fills the properties GA has no source for. Every coded value is a vocabulary
+URI: CGI and ERML SKOS terms, units of the International Chronostratigraphic Chart, GA's deposit
+classification, or a small set of test bed schemes where no community vocabulary exists. The site
+reads the data straight from the repository, writes valid ERML 3.0 GML on demand, and shows how
+much a reader can do with the standard.
 
 - **Encoding:** ERML JSON, GeoJSON whose properties use ERML element names (`ui/public/data/*.geojson`)
 - **Model:** one class table, `ui/src/app/erml-schema.ts`, drives the checks, the GML writer, the record view and the model explorer
-- **Vocabularies:** `ui/public/data/vocabularies.json`, built from pinned CGI and ICS sources
+- **Vocabularies:** `ui/public/data/vocabularies.json`, built from pinned CGI and ICS sources and `tools/ga/`
 - **Presenter:** Angular 22 + MapLibre GL JS 6 on GitHub Pages
-- **Data:** 449 mineral occurrences, 88 mines, 96 mining activities, 58 processing plants and
-  activities, 21 mineral systems; 35 classes and 152 of 167 properties filled; all synthetic
+- **Data:** 1186 mineral occurrences (978 GA), 488 mines (437 GA), 338 mining activities (295 GA),
+  64 processing plants (33 GA), 61 processing activities (30 GA), 205 mineral systems (184 GA);
+  36 classes and 159 of 172 properties filled; a 734-unit lexicon (`geologic-units.json`)
 
 ## Repository Structure
 
 ```
 erml3-testbed/
 ├── tools/
-│   ├── generate-data.mjs           # seeded generator → ui/public/data/*.geojson
+│   ├── harvest_ga.py               # GA compilation + WFS layers → tools/ga/ (by hand, needs network)
+│   ├── ga/                         # the harvested GA sources (committed; the generator's GA input)
+│   ├── ga-features.mjs             # GA records → ERML 3.0 features, with the string→term tables
+│   ├── generate-data.mjs           # GA features + seeded synthetic set → ui/public/data/
 │   ├── check-data.mjs              # dataset rules against the class table and vocabularies
 │   ├── validate-gml.mjs            # every feature → GML (UI writer) → xmllint against the XSDs
-│   ├── build_vocabularies.py       # CGI SKOS + ICS chart + test bed schemes → vocabularies.json
+│   ├── build_vocabularies.py       # CGI SKOS + ICS chart + GA classification + test bed schemes → vocabularies.json
 │   ├── synthetic-vocabularies.json # the test bed schemes
 │   └── ts-resolve.mjs              # lets Node import the UI's .ts modules
 ├── ui/
@@ -61,13 +69,16 @@ erml3-testbed/
 
 | File | Made by | Rule |
 |------|---------|------|
-| `ui/public/data/*.geojson` | `tools/generate-data.mjs` | Never hand-edit; CI fails if it differs from a fresh run |
+| `ui/public/data/*.geojson`, `geologic-units.json` | `tools/generate-data.mjs` | Never hand-edit; CI fails if it differs from a fresh run |
+| `tools/ga/*.json` | `tools/harvest_ga.py` | Never hand-edit; re-harvest and review the diff |
 | `ui/public/data/vocabularies.json` | `tools/build_vocabularies.py` | Never hand-edit; CI rebuilds it from the pinned sources |
 | `docs/2-specification/erml-3.0-coverage.md` tables | counted from the dataset | Update when the data changes |
 
 1. Change the class table or the generator, then regenerate and commit the data with the change.
 2. Every term the generator uses must be in `vocabularies.json`; the generator stops otherwise.
 3. Never invent a CGI or ICS URI. If no scheme exists, add a test bed scheme under `example.org`.
+4. Never put an invented value on a GA feature (identifier under `.../id/ga/`). Leave it out, or
+   `null` where the class table marks the property `nillable`.
 
 ## Documentation Structure
 
@@ -117,6 +128,7 @@ erml3-testbed/
 |---------|-----------|
 | Adding or changing an ERML property | `erml-schema.ts` (XSD order), `tools/generate-data.mjs`, regenerate, `erml-3.0-coverage.md` |
 | Adding a vocabulary scheme | `tools/build_vocabularies.py` or `tools/synthetic-vocabularies.json`, rebuild, `vocabularies.md` |
+| Mapping another GA value or layer | `tools/harvest_ga.py` (if new fields), `tools/ga-features.mjs`, regenerate, `data-sources.md`, `known-issues.md` |
 | Showing a property in a curated overview | `erml-view.ts` (reader), `overviews.ts`, `docs/3-features/feature-information.md` |
 | Changing colours or map classes | `config.ts`, `map-data.ts` (legend), `map-style.ts` |
 | Adding a map layer | `config.ts` (`OVERLAYS`), `map-data.ts`, `map-style.ts` (`SOURCES`, `OVERLAY_LAYERS`) |
@@ -135,7 +147,9 @@ erml3-testbed/
 - Build every URL from the page `<base href>` (`DataService.url()`, `new URL(path, document.baseURI)`);
   the site is served from `/erml3-testbed/` on Pages.
 - Read the dataset through `Dataset` (`get`, `linked`, `summary`, `using`) rather than scanning files.
-- Show terms with `<app-term>`: it labels in the chosen language and tags test bed terms `synthetic`.
+- Show terms with `<app-term>`: it labels in the chosen language and draws test bed terms dashed.
+- Tell GA and synthetic features apart with `provenanceOf(identifier)` (or `Summary.provenance`);
+  read units with `Dataset.unit(href)` and external links with `Dataset.external`.
 - Generic views (record, model, GML) must stay driven by `CLASSES`; don't special-case properties there.
 - `erml-schema.ts` and `erml-gml.ts` must stay free of Angular and DOM imports (Node runs them).
 - Prettier settings are in `ui/.prettierrc` (100 columns, single quotes).
@@ -158,8 +172,9 @@ erml3-testbed/
 
 ## Current Focus
 
-The no-server showcase is complete. Next: enable GitHub Pages, merge to `main`, and gather feedback;
-then the backlog in `docs/4-roadmap/backlog.md`.
+The site is live on GitHub Pages. The current milestone adds real GA data: harvested, mapped and
+shown with its provenance. Open items: check Pages compresses the larger dataset, and review the
+mapping with GA (`docs/4-roadmap/current.md`); then the backlog.
 
 ## Commands
 
@@ -171,7 +186,8 @@ cd ui && npx ng build                    # production build
 cd ui && npx ng build --base-href /erml3-testbed/   # as GitHub Pages serves it
 
 # Data
-node tools/generate-data.mjs             # regenerate ui/public/data/*.geojson
+python3 tools/harvest_ga.py --cache .ga-cache   # refresh tools/ga/ from GA (network)
+node tools/generate-data.mjs             # regenerate ui/public/data/
 node tools/generate-data.mjs --check     # committed data equals a fresh run
 node tools/check-data.mjs                # dataset rules
 node tools/validate-gml.mjs              # XSD-validate every feature (needs xmllint, curl)
@@ -195,8 +211,9 @@ python3 tools/build_vocabularies.py --check                # vocabularies equal 
    feature writes to schema-valid ERML 3.0 GML. No convenience fields in the dataset.
 2. **Vocabularies, not strings.** Every coded value is a resolvable concept URI, and the UI gets
    labels, hierarchy, ages and colours from the vocabulary, not from the data.
-3. **Honest data.** Everything is synthetic and says so; identifiers stay under `example.org`;
-   test bed vocabularies are marked.
+3. **Honest data.** A feature is GA data or synthetic, never both, and the UI tags it. GA features
+   carry only GA values, cite the GA record and credit GA (CC BY 4.0); identifiers stay under
+   `example.org`; test bed vocabularies are marked.
 4. **No server.** Anything the UI needs is a static file in the repository.
 5. **Reproducible output.** Generator and vocabulary build are deterministic and checked in CI.
 
@@ -214,6 +231,12 @@ Keep the subject under about 72 characters and explain the why in the body.
 3. `node tools/generate-data.mjs && node tools/check-data.mjs && node tools/validate-gml.mjs`.
 4. Check it in the UI: Full record, GML and the ERML model panel show it with no UI change.
 5. Add it to a curated overview if it tells a story; update the coverage doc.
+
+### Mapping a GA value
+
+1. Add the mapping to the table in `tools/ga-features.mjs`; the target term must be in `vocabularies.json`.
+2. `node tools/generate-data.mjs`: read the "GA values with no mapping" report it prints.
+3. Run the checks; record the mapping in `data-sources.md` and any workaround in `known-issues.md`.
 
 ### Adding a vocabulary scheme
 

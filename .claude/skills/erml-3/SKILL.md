@@ -11,8 +11,9 @@ description: >-
 
 EarthResourceML 3.0 describes the mineral value chain: mineral systems, occurrences and their
 geology, commodities and ore estimates, mines, mining and processing activities, plants, products
-and waste. This test bed populates every feature type with synthetic data in an ERML JSON encoding
-and writes ERML 3.0 GML from it.
+and waste. This test bed populates every feature type in an ERML JSON encoding, mostly with
+Geoscience Australia data mapped to ERML 3.0 and partly with a synthetic set, and writes ERML 3.0
+GML from it.
 
 ## When to Use
 
@@ -28,6 +29,7 @@ and writes ERML 3.0 GML from it.
 |--------|-----------|
 | `er` | `http://xmlns.earthresourceml.org/EarthResource/3.0` |
 | `gsmlb` | `http://www.opengis.net/gsml/4.1/GeoSciML-Basic` |
+| `gsmle` | `http://www.opengis.net/gsml/4.1/GeoSciML-Extension` (host units: `gsmle:GeologicFeatureRelation`) |
 | `gml` | `http://www.opengis.net/gml/3.2` |
 | `swe` | `http://www.opengis.net/swe/2.0` |
 | `cit` / `gco` | `http://standards.iso.org/iso/19115/-3/cit/1.0` / `.../gco/1.0` |

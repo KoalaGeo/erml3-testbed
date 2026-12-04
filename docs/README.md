@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | **status** | current |
-| **updated** | 2026-12-03 |
+| **updated** | 2026-12-04 |
 
-> How a fully attributed synthetic EarthResourceML 3.0 dataset, joined to the CGI vocabularies and
-> the ICS chart, is encoded, checked and presented by a static MapLibre site.
+> How real Geoscience Australia data and a synthetic set, mapped to EarthResourceML 3.0 and joined to
+> the CGI vocabularies and the ICS chart, are encoded, checked and presented by a static MapLibre site.
 
 ---
 
@@ -18,7 +18,7 @@
 | See which parts of ERML 3.0 are populated | [2-specification/erml-3.0-coverage.md](2-specification/erml-3.0-coverage.md) |
 | Read or write the JSON encoding | [2-specification/erml-json.md](2-specification/erml-json.md) |
 | Know which vocabularies are used and where they come from | [2-specification/vocabularies.md](2-specification/vocabularies.md) |
-| Know how the synthetic data is made | [2-specification/data-sources.md](2-specification/data-sources.md) |
+| Know where the GA data comes from and how the synthetic set is made | [2-specification/data-sources.md](2-specification/data-sources.md) |
 | See what the UI does | [3-features/README.md](3-features/README.md) |
 | Run the UI locally | [5-technical/local-development.md](5-technical/local-development.md) |
 | Change the model or the data | [5-technical/data-tools.md](5-technical/data-tools.md) |
@@ -31,12 +31,13 @@
 ## Project Status
 
 ```
-ERML 3.0 JSON encoding + class table   ████████████████████  35 classes, 167 properties
-Synthetic dataset                      ███████████████████░  152 of 167 properties filled
-Vocabularies (CGI, ICS, test bed)      ████████████████████  313 terms used from 34 schemes
-GML writer + XSD validation in CI      ████████████████████  770 documents valid
-Showcase UI                            ████████████████████  map, ICS strip, record, graph, model, vocabularies
-GitHub Pages deployment                ██████████████░░░░░░  workflow ready; Pages to be enabled
+ERML 3.0 JSON encoding + class table   ████████████████████  36 classes, 172 properties
+GA data (compilation, ERML 2.0, ASUD)  ████████████████░░░░  1957 features, 106 properties filled
+Synthetic set                          ███████████████████░  fills the rest: 159 of 172 properties
+Vocabularies (CGI, ICS, GA, test bed)  ████████████████████  672 terms used from 37 schemes
+GML writer + XSD validation in CI      ████████████████████  2342 documents valid
+Showcase UI                            ████████████████████  map, ICS strip, record, graph, units, provenance
+GitHub Pages deployment                ████████████████████  live from main
 ```
 
 ---
@@ -48,6 +49,8 @@ GitHub Pages deployment                █████████████�
 │                                                                                           │
 │  SOURCES (pinned)            BUILD (tools/, CI)              PRESENT (GitHub Pages)       │
 │  ┌──────────────────┐       ┌────────────────────────┐      ┌──────────────────────────┐  │
+│  │ GA compilation,  │──────▶│ tools/ga/ (harvested)  │      │ GA / synthetic tags,     │  │
+│  │ WFS, ASUD        │       │ ga-features.mjs        │      │   units, GA credit       │  │
 │  │ CGI SKOS vocabs  │──────▶│ build_vocabularies.py  │      │ Map: 6 types, colour by, │  │
 │  │ ICS chart (TTL)  │──────▶│   vocabularies.json    │─────▶│   SKOS filters, links    │  │
 │  │ Test bed schemes │──────▶│                        │      │ ICS strip, 12 languages  │  │
@@ -83,7 +86,9 @@ GitHub Pages deployment                █████████████�
 | **Term** | A reference to a SKOS concept by URI, with a label for readers (`{ "href", "title" }`) |
 | **ICS chart** | The International Chronostratigraphic Chart as SKOS, giving ages, colours and labels in 12 languages to every geologic event |
 | **Value chain** | Mineral system → occurrence → mine → mining activity → processing activity → plant, linked both ways by ERML association properties |
-| **Synthetic** | Everything in the dataset is invented; values from test bed vocabularies carry a `synthetic` tag in the UI |
+| **GA data** | Features mapped from Geoscience Australia sources, identifiers under `.../id/ga/`, carrying only values GA publishes; CC BY 4.0 |
+| **Synthetic** | Features invented by the generator to fill what GA leaves empty; tagged in the UI and never mixed with GA values in one feature |
+| **Lexicon** | `geologic-units.json`: the ASUD stratigraphic units the GA features point at, for unit cards in the UI |
 
 ---
 
@@ -91,8 +96,9 @@ GitHub Pages deployment                █████████████�
 
 | Layer | Technology |
 |-------|------------|
-| Standard | ERML 3.0 RC, GeoSciML Basic 4.1, SWE Common 2.0, GML 3.2, ISO 19115-3 citations |
-| Vocabularies | CGI and ERML SKOS (geosciml.org), ICS chart (i-c-stratigraphy/chart, pinned commit), test bed schemes |
+| Standard | ERML 3.0 RC, GeoSciML Basic and Extension 4.1, SWE Common 2.0, GML 3.2, ISO 19115-3 citations |
+| Data | Geoscience Australia: eCat 149917 compilation, earth resource and stratigraphic unit WFS |
+| Vocabularies | CGI and ERML SKOS (geosciml.org), ICS chart (i-c-stratigraphy/chart, pinned commit), GA classification and location method, test bed schemes |
 | Data tools | Node 22.18+ (no dependencies), Python 3 standard library, xmllint |
 | UI | Angular 22 (standalone, zoneless, signals), TypeScript 6 |
 | Map | MapLibre GL JS 6, OpenStreetMap raster tiles, self-hosted Noto Sans glyphs |

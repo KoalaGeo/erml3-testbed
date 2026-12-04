@@ -13,6 +13,10 @@ Sources (pinned to a commit so the output is reproducible):
   on Stratigraphy's chart repository: labels in many languages, boundary ages, ranks and the
   official colours.
 - tools/synthetic-vocabularies.json: terms the test bed invents where no vocabulary exists.
+- tools/ga/ (harvested by tools/harvest_ga.py): the deposit classification of GA's deposit
+  compilation (eCat 149917, Appendices A and C; URIs minted under example.org because GA does not
+  publish it as a vocabulary) and GA's location method terms with the labels its ERML 2.0 service
+  gives them.
 
 Standard library only. The Turtle reader handles the subset the ICS chart uses.
 """
