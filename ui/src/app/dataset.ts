@@ -85,13 +85,12 @@ export class Dataset {
 
   /** the sources named by the collections, de-duplicated */
   readonly sources: DataSource[] = [];
+  /** geologic units the data points at, by PID (geologic-units.json) */
+  readonly lexicon: Lexicon;
 
-  constructor(
-    collections: Record<FeatureTypeName, ErmlCollection>,
-    vocabularies: Vocabularies,
-    readonly lexicon: Lexicon,
-  ) {
+  constructor(collections: Record<FeatureTypeName, ErmlCollection>, vocabularies: Vocabularies, lexicon: Lexicon) {
     this.vocab = new Vocab(vocabularies);
+    this.lexicon = lexicon;
     this.collections = collections;
     for (const type of FEATURE_TYPES) {
       for (const source of collections[type].sources ?? []) {
