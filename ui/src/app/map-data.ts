@@ -1,11 +1,11 @@
 /**
  * GeoJSON for the map, derived from the dataset summaries, and the legend that explains it.
- * Colours come from config.ts (commodity, deposit type, status) or the ICS chart itself (age).
+ * Colours come from config.ts (commodity, deposit environment, status) or the ICS chart itself (age).
  */
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 
 import {
-  COMMODITY_CLASSES, ColourBy, MODEL_COLOURS, OCCURRENCE_TYPE_CLASSES, STATUS_CLASSES, SymbolClass,
+  COMMODITY_CLASSES, ColourBy, ENVIRONMENT_COLOURS, OCCURRENCE_TYPE_CLASSES, STATUS_CLASSES, SymbolClass,
 } from './config';
 import { Dataset, Summary, footprint } from './dataset';
 import { arr, props, slug } from './erml-view';
@@ -28,6 +28,11 @@ export interface LegendItem {
   href?: string;
 }
 
+/** The deposit environment of a deposit type: its topmost broader concept (SKOS). */
+export function environmentOf(data: Dataset, href: string): string {
+  return [href, ...data.vocab.ancestors(href)].find((h) => !data.vocab.get(h)?.broader?.length) ?? href;
+}
+
 /** The ICS unit used for age colours: the Period (or the Era, before periods are defined). */
 function ageUnit(data: Dataset, s: Summary) {
   if (s.older === undefined) return undefined;
@@ -47,9 +52,9 @@ export function occurrenceColour(data: Dataset, s: Summary, by: ColourBy): { key
         : { key: 'unknown', colour: FALLBACK, title: 'Unknown' };
     }
     case 'model': {
-      const href = s.models[0];
+      const href = s.models[0] && environmentOf(data, s.models[0]);
       return href
-        ? { key: href, colour: MODEL_COLOURS[slug(href)] ?? FALLBACK, title: data.vocab.label(href), href }
+        ? { key: href, colour: ENVIRONMENT_COLOURS[slug(href)] ?? FALLBACK, title: data.vocab.label(href), href }
         : { key: 'none', colour: FALLBACK, title: 'Not classified' };
     }
     case 'type': {
@@ -73,7 +78,8 @@ export function legend(data: Dataset, visible: Set<string>, by: ColourBy): Legen
     if (by === 'commodity') return COMMODITY_CLASSES.findIndex((c) => c.key === key);
     if (by === 'type') return OCCURRENCE_TYPE_CLASSES.findIndex((c) => c.key === key);
     if (by === 'age') return -(data.vocab.icsUnit(key)?.begin ?? -1e9);
-    return Object.keys(MODEL_COLOURS).indexOf(slug(key));
+    const i = Object.keys(ENVIRONMENT_COLOURS).indexOf(slug(key));
+    return i < 0 ? 99 : i;
   };
   return [...items.values()].sort((a, b) => order(a.key) - order(b.key));
 }
@@ -138,12 +144,11 @@ export function systems(data: Dataset, visible: Set<string>): Collection {
     if (!visible.has(s.identifier)) continue;
     const resources = s.deposits.filter((d) => visible.has(d)).map((d) => data.summary(d)).filter((r): r is Summary => !!r?.coordinates);
     if (!resources.length) continue;
-    const models = resources.flatMap((r) => r.models);
-    const model = mode(models);
+    const model = mode(resources.flatMap((r) => r.models.slice(0, 1).map((m) => environmentOf(data, m))));
     out.push({
       type: 'Feature',
       geometry: { type: 'Polygon', coordinates: [footprint(resources.map((r) => r.coordinates!))] },
-      properties: { id: s.identifier, name: s.name, colour: MODEL_COLOURS[slug(model)] ?? FALLBACK },
+      properties: { id: s.identifier, name: s.name, colour: ENVIRONMENT_COLOURS[slug(model)] ?? FALLBACK },
     });
   }
   return collection(out);

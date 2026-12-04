@@ -4,12 +4,13 @@ import { Injectable, computed, inject, resource } from '@angular/core';
 import { DATA_PATH, SCHEMA_PATH } from './config';
 import { Dataset } from './dataset';
 import { featureToGml } from './erml-gml';
-import { DATA_FILES, FEATURE_TYPES, VOCABULARY_FILE } from './erml-schema';
-import type { ErmlCollection, ErmlFeature, FeatureTypeName, Vocabularies } from './erml-schema';
+import { DATA_FILES, FEATURE_TYPES, LEXICON_FILE, VOCABULARY_FILE } from './erml-schema';
+import type { ErmlCollection, ErmlFeature, FeatureTypeName, Lexicon, Vocabularies } from './erml-schema';
 
 /**
- * Loads the ERML 3.0 JSON dataset (one GeoJSON file per feature type) and the vocabularies from
- * ui/public/data, and indexes them (dataset.ts). Every URL is built from the page's <base href>.
+ * Loads the ERML 3.0 JSON dataset (one GeoJSON file per feature type), the vocabularies and the
+ * geologic unit lexicon from ui/public/data, and indexes them (dataset.ts). Every URL is built
+ * from the page's <base href>.
  */
 @Injectable({ providedIn: 'root' })
 export class DataService {
@@ -17,12 +18,13 @@ export class DataService {
 
   readonly dataset = resource({
     loader: async () => {
-      const [vocabularies, ...collections] = await Promise.all([
+      const [vocabularies, lexicon, ...collections] = await Promise.all<unknown>([
         this.json<Vocabularies>(VOCABULARY_FILE),
+        this.json<Lexicon>(LEXICON_FILE),
         ...FEATURE_TYPES.map((t) => this.json<ErmlCollection>(DATA_FILES[t])),
       ]);
       const byType = Object.fromEntries(FEATURE_TYPES.map((t, i) => [t, collections[i]])) as Record<FeatureTypeName, ErmlCollection>;
-      return new Dataset(byType, vocabularies);
+      return new Dataset(byType, vocabularies as Vocabularies, lexicon as Lexicon);
     },
   });
 

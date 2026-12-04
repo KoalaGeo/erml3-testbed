@@ -22,16 +22,22 @@ import { TermChip } from './term-chip';
 
     <ng-template #object let-def="def" let-value="value" let-depth="depth">
       <dl class="rec">
+        @if (isText(value.description)) {
+          <dt title="gml:description, allowed on any object with a gml:id"><span class="rec-ns">gml:</span>description</dt>
+          <dd>{{ value.description }}</dd>
+        }
         @for (p of def.props; track p.key) {
           @let v = value[p.key];
           @if (has(v) || showUnused()) {
             <dt [class.rec-unused]="!has(v)" [title]="card(p)">
               <span class="rec-ns">{{ p.ns }}:</span>{{ p.key }}
-              @if (p.synthetic) { <span class="tag syn" title="No community vocabulary yet: a test bed vocabulary">synthetic</span> }
+              @if (p.synthetic) { <span class="tag syn" title="No community vocabulary yet: a test bed vocabulary">test bed</span> }
             </dt>
             <dd [class.rec-unused]="!has(v)">
               @if (!has(v)) {
                 <span class="muted">{{ card(p) }}</span>
+              } @else if (v === null) {
+                <span class="mono muted" title="The property is required, but the source has no value">xsi:nil, nilReason missing</span>
               } @else {
                 @for (item of list(v); track $index) {
                   @switch (p.kind) {
@@ -48,7 +54,18 @@ import { TermChip } from './term-chip';
                     @case ('gsmlRange') { <span class="mono">{{ range(item) }}</span> }
                     @case ('instant') { <span class="mono">{{ item ?? 'unknown' }}</span> }
                     @case ('period') { <span class="mono">{{ period(item) }}</span> }
-                    @case ('citation') { <cite>{{ item.title }}</cite> }
+                    @case ('citation') {
+                      <span class="rec-cite">
+                        @if (item.onlineResource) {
+                          <a class="ext" [href]="item.onlineResource" target="_blank" rel="noopener"><cite>{{ item.title }}</cite></a>
+                        } @else { <cite>{{ item.title }}</cite> }
+                        @if (item.otherCitationDetails) { <small class="muted"> {{ item.otherCitationDetails }}</small> }
+                      </span>
+                    }
+                    @case ('external') {
+                      <a class="ext" [href]="item.href" target="_blank" rel="noopener" [title]="item.href">{{ data.data()?.title(item.href) ?? item.title }}</a>
+                      @if (data.data()?.unit(item.href); as u) { <small class="muted"> {{ u.rank }}</small> }
+                    }
                     @case ('object') {
                       @let cls = classFor(p, item);
                       <details class="rec-obj" [open]="depth < 1">
@@ -79,6 +96,10 @@ export class RecordView {
   protected readonly qty = qty;
   protected readonly range = range;
   protected readonly period = period;
+
+  protected isText(v: unknown): v is string {
+    return typeof v === 'string';
+  }
 
   protected has(v: unknown): boolean {
     return v !== undefined && !(Array.isArray(v) && v.length === 0);

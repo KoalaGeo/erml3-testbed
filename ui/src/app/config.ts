@@ -66,34 +66,47 @@ export const STATUS_CLASSES: SymbolClass[] = [
 export const OCCURRENCE_TYPE_CLASSES: (SymbolClass & { radius: number })[] = [
   { key: 'project', title: 'Project', values: ['project'], fill: '#2c0875', stroke: '#ffffff', radius: 7.5 },
   { key: 'deposit', title: 'Deposit', values: ['deposit'], fill: '#5b1eb3', stroke: '#ffffff', radius: 6 },
+  { key: 'mineralized-zone', title: 'Mineralised zone', values: ['mineralized-zone'], fill: '#8a63d2', stroke: '#ffffff', radius: 5 },
   { key: 'prospect', title: 'Prospect', values: ['prospect'], fill: '#af94e6', stroke: '#35115f', radius: 4.5 },
   { key: 'occurrence', title: 'Occurrence', values: ['occurrence'], fill: '#efdec2', stroke: '#35115f', radius: 3.5 },
 ];
 
-/** er:MineralDepositModel types (test bed vocabulary), one colour each. */
-export const MODEL_COLOURS: Record<string, string> = {
-  'orogenic-gold': '#E6B800',
-  'komatiite-hosted-nickel-sulfide': '#2E8B57',
-  'bif-hosted-iron': '#C62828',
-  'lct-pegmatite': '#EC407A',
-  'porphyry-copper-gold': '#E8731A',
-  iocg: '#8E24AA',
-  'clastic-dominated-zinc-lead': '#5B8DB8',
-  'broken-hill-type': '#1E3A8A',
-  vhms: '#00897B',
-  'unconformity-uranium': '#9ACD32',
-  'sedimentary-manganese': '#7E57C2',
-  'lateritic-bauxite': '#BF6B4A',
-  'heavy-mineral-sands': '#26C6DA',
-  'coal-measures': '#3A3A3A',
+/**
+ * Deposit environments, the top level of the GA deposit classification (eCat 149917, Appendix C),
+ * by concept slug, in the compilation's order. Deposit types colour by the environment above them.
+ */
+export const ENVIRONMENT_COLOURS: Record<string, string> = {
+  '1-erosional-and-supergene': '#BF6B4A',
+  '2-basin-evaporative': '#E9C46A',
+  '3-basin-chemical': '#7E57C2',
+  '4-basin-clastic': '#26C6DA',
+  '5-basin-hydrothermal': '#5B8DB8',
+  '6-metamorphic-hydrothermal': '#E6B800',
+  '7-metamorphic': '#8D6E63',
+  '8-regional-metasomatic': '#8E24AA',
+  '9-volcanic-basin-hydrothermal': '#00897B',
+  '10-magmatic-related-hydrothermal': '#E8731A',
+  '11-magmatic-hydrothermal': '#C62828',
+  '12-orthomagmatic': '#2E8B57',
 };
+
+/** Where a feature's values come from (see provenanceOf in erml-schema.ts). */
+export const SOURCE_LABELS = {
+  ga: { title: 'Geoscience Australia', tag: 'GA data', note: 'Real values from GA, mapped to ERML 3.0' },
+  synthetic: { title: 'Synthetic', tag: 'synthetic', note: 'Invented for the test bed, not real data' },
+} as const;
+
+/** Credit for the GA values, shown on the map and in the About pane. */
+export const GA_ATTRIBUTION =
+  '© Commonwealth of Australia (<a href="https://www.ga.gov.au" target="_blank" rel="noopener">Geoscience Australia</a>), ' +
+  '<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>';
 
 /** How mineral occurrences are coloured. */
 export type ColourBy = 'commodity' | 'age' | 'model' | 'type';
 export const COLOUR_BY: { key: ColourBy; title: string; note: string }[] = [
   { key: 'commodity', title: 'First commodity', note: 'er:commodityDescription → CGI commodity code' },
   { key: 'age', title: 'Age of mineralisation', note: 'gsmlb:geologicHistory → ICS chart colours' },
-  { key: 'model', title: 'Deposit type', note: 'er:classification → er:mineralDepositType' },
+  { key: 'model', title: 'Deposit environment', note: 'er:classification → GA deposit classification' },
   { key: 'type', title: 'Occurrence type', note: 'er:type → CGI mineral occurrence type' },
 ];
 

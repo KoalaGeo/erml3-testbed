@@ -1,15 +1,16 @@
 import { Component, computed, inject } from '@angular/core';
 
-import { COLOUR_BY, OCCURRENCE_TYPE_CLASSES, OVERLAYS, STATUS_CLASSES, TYPE_LABELS } from './config';
+import { COLOUR_BY, OCCURRENCE_TYPE_CLASSES, OVERLAYS, SOURCE_LABELS, STATUS_CLASSES, TYPE_LABELS } from './config';
 import type { ColourBy } from './config';
 import { DataService } from './data.service';
 import { FEATURE_TYPES } from './erml-schema';
+import type { Provenance } from './erml-schema';
 import { legend } from './map-data';
 import { Filters, StateService } from './state.service';
 import { TermChip } from './term-chip';
 
 const COMMODITY_SCHEME = 'http://resource.geosciml.org/classifierscheme/cgi/2016.01/commodity-code';
-const MODEL_SCHEME = 'http://example.org/erml3-test/vocab/mineral-deposit-type';
+const MODEL_SCHEME = 'http://example.org/erml3-test/vocab/deposit-classification';
 const PRECIOUS = 'http://resource.geosciml.org/classifier/cgi/commodity-code/precious-metal';
 
 interface Option {
@@ -26,9 +27,13 @@ interface Option {
   template: `
     <section class="intro">
       <p>Every symbol is an <strong>EarthResourceML 3.0</strong> feature read straight from this site's repository, with
-        terms from the <strong>CGI vocabularies</strong> and the <strong>ICS chronostratigraphic chart</strong>.</p>
+        terms from the <strong>CGI vocabularies</strong> and the <strong>ICS chronostratigraphic chart</strong>.
+        Most are <strong>real Geoscience Australia data</strong> mapped to ERML 3.0; a smaller synthetic set fills every
+        property the GA data leaves empty.</p>
       <div class="try">
-        <button type="button" class="btn" (click)="tryDeposit()">Open a deposit</button>
+        <button type="button" class="btn" (click)="tryGa()">Open a GA deposit</button>
+        <button type="button" class="btn" (click)="tryDeposit()">Open a fully attributed synthetic deposit</button>
+        <button type="button" class="btn" (click)="setSource('ga')">Real data only</button>
         <button type="button" class="btn" (click)="tryAge()">Colour by ICS age</button>
         <button type="button" class="btn" (click)="tryPrecious()">All precious metals</button>
         <button type="button" class="btn" (click)="tryChain()">Follow a mine's value chain</button>
@@ -62,6 +67,15 @@ interface Option {
       <h2>Filter
         @if (state.filtered()) { <button type="button" class="btn small" (click)="state.clearFilters()">Clear all</button> }
       </h2>
+      <div class="field">Source
+        <span class="seg" role="radiogroup">
+          @for (o of sourceOptions(); track o.key) {
+            <label class="radio inline" [title]="o.note">
+              <input type="radio" name="source" [checked]="f().source === o.value" (change)="setSource(o.value)" />{{ o.title }} <small class="count">{{ o.count }}</small>
+            </label>
+          }
+        </span>
+      </div>
       <p class="note">Vocabulary filters include narrower terms: choose a group to take all its members.</p>
       <label class="field">Commodity <small class="note">CGI commodity code</small>
         <select [value]="f().commodity ?? ''" (change)="set('commodity', $any($event.target).value)">
@@ -71,7 +85,7 @@ interface Option {
           }
         </select>
       </label>
-      <label class="field">Deposit type <small class="note">test bed vocabulary</small>
+      <label class="field">Deposit type <small class="note">GA deposit classification</small>
         <select [value]="f().model ?? ''" (change)="set('model', $any($event.target).value)">
           <option value="">Any</option>
           @for (o of modelOptions(); track o.href) {
@@ -88,7 +102,12 @@ interface Option {
         </select>
       </label>
       @if (f().term; as term) {
-        <div class="field">Uses term <span><app-term [ref]="{ href: term }" /> <button type="button" class="btn small" (click)="set('term', '')">×</button></span></div>
+        <div class="field">{{ isTerm(term) ? 'Uses term' : 'Related to' }}
+          <span>
+            @if (isTerm(term)) { <app-term [ref]="{ href: term }" /> } @else { <a [href]="term" target="_blank" rel="noopener">{{ title(term) }}</a> }
+            <button type="button" class="btn small" (click)="set('term', '')">×</button>
+          </span>
+        </div>
       }
       <div class="kinds">
         @for (k of kinds; track k.key) {
@@ -129,6 +148,15 @@ export class ExplorePanel {
   protected readonly overlays = OVERLAYS;
   protected readonly statuses = STATUS_CLASSES;
   protected readonly f = this.state.filters;
+
+  protected readonly sourceOptions = computed(() => {
+    const data = this.dataService.data();
+    const count = (p: Provenance | null) => (data ? [...data.summaries.values()].filter((s) => !p || s.provenance === p).length : 0);
+    return [
+      { key: 'all', value: null, title: 'Both', note: 'Geoscience Australia and synthetic features', count: count(null) },
+      ...(['ga', 'synthetic'] as const).map((p) => ({ key: p, value: p, title: SOURCE_LABELS[p].title, note: SOURCE_LABELS[p].note, count: count(p) })),
+    ];
+  });
 
   protected readonly legendItems = computed(() => {
     const data = this.dataService.data();
@@ -209,6 +237,18 @@ export class ExplorePanel {
     this.state.setFilter(key, (value || null) as Filters[typeof key]);
   }
 
+  protected setSource(source: Provenance | null): void {
+    this.state.setFilter('source', source);
+  }
+
+  protected isTerm(href: string): boolean {
+    return !!this.dataService.data()?.vocab.get(href);
+  }
+
+  protected title(href: string): string {
+    return this.dataService.data()?.title(href) ?? href;
+  }
+
   protected setColour(key: ColourBy): void {
     this.state.colourBy.set(key);
   }
@@ -224,11 +264,22 @@ export class ExplorePanel {
     this.state.setFilter('kinds', kinds.includes(key) ? kinds.filter((k) => k !== key) : [...kinds, key]);
   }
 
-  /** The most fully attributed deposit: most properties filled, then most ore estimates. */
+  /** The most fully attributed synthetic deposit: most properties filled, then most ore estimates. */
   protected tryDeposit(): void {
+    this.openBest('synthetic', (p) => Object.keys(p).length * 10 + count(p['oreEstimate']));
+  }
+
+  /** The richest GA deposit: most related units and provinces, events and ore estimates. */
+  protected tryGa(): void {
+    this.openBest('ga', (p) => count(p['relatedFeature']) * 3 + count(p['geologicHistory']) * 2 + count(p['oreEstimate']) + count(p['resourceExtraction']) * 4);
+  }
+
+  private openBest(source: Provenance, score: (p: Record<string, unknown>) => number): void {
     const data = this.dataService.data();
-    const score = (p: Record<string, unknown>) => Object.keys(p).length * 10 + ((p['oreEstimate'] as unknown[] | undefined)?.length ?? 0);
-    const best = data?.ofType('er:MineralOccurrence').reduce((a, b) => (score(b.properties) > score(a.properties) ? b : a));
+    const best = data
+      ?.ofType('er:MineralOccurrence')
+      .filter((f) => data.summary(f.properties.identifier)?.provenance === source)
+      .reduce((a, b) => (score(b.properties) > score(a.properties) ? b : a));
     if (best) this.state.open(best.properties.identifier, { zoom: true, tab: 'overview' });
   }
 
@@ -244,10 +295,15 @@ export class ExplorePanel {
 
   protected tryChain(): void {
     const data = this.dataService.data();
-    const mine = data?.ofType('er:Mine').find((m) => (m.properties['relatedPlant'] as unknown[] | undefined)?.length);
+    const mines = data?.ofType('er:Mine').filter((m) => count(m.properties['relatedPlant']) && count(m.properties['relatedActivity'])) ?? [];
+    const mine = mines.find((m) => data?.summary(m.properties.identifier)?.provenance === 'ga') ?? mines[0];
     if (mine) {
       this.state.layers.update((l) => ({ ...l, chain: true }));
       this.state.open(mine.properties.identifier, { zoom: true, tab: 'links' });
     }
   }
+}
+
+function count(value: unknown): number {
+  return Array.isArray(value) ? value.length : value ? 1 : 0;
 }

@@ -249,7 +249,8 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
       const province = ref.href.match(/\/geological-province\/(\d+)$/);
       const unit = ref.href.match(/\/results\/(\d+)$/);
       if (province) relate(`${ASUD_PROVINCE}${province[1]}`, tidy(ref.title) ?? `Province ${province[1]}`, 'located-in', 'geological-province');
-      else if (unit) relate(`${SU}${unit[1]}`, unitTitle(Number(unit[1]), ref.title), 'associated-with');
+      // GA's ERML 2.0 service links units without a role: keep only those the compilation does not
+      else if (unit && !related.some((r) => r.relatedFeature.href === `${SU}${unit[1]}`)) relate(`${SU}${unit[1]}`, unitTitle(Number(unit[1]), ref.title), 'associated-with');
     }
     for (const level of ['PROVINCE', 'SUBPROVINCE']) {
       if (t[`${level}_ENO`]) relate(`${ASUD_PROVINCE}${t[`${level}_ENO`]}`, tidy(t[`${level}_NAME`]), 'located-in', 'geological-province');
@@ -595,7 +596,7 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
     const years = [begin?.slice(0, 4), end?.slice(0, 4)];
     const properties = {
       identifier: `${GID}miningactivity/${r.eno}`,
-      name: `Mining of ${where}${years[0] || years[1] ? `, ${years[0] ?? '?'}-${years[1] ?? '?'}` : ''}`,
+      name: `Mining of ${where}${span(years[0], years[1])}`,
       occurrence: [location],
       sourceReference: [gaRecord('mining activity', r.eno, `${where}`, r.identifier)],
       activityDuration: { begin, end },
@@ -764,4 +765,11 @@ export function buildGaFeatures({ root, concepts, term, unitAt, feature, identif
       url: manifest.compilation.pid, licence: manifest.licence, attribution: manifest.attribution,
     },
   };
+}
+
+/** ", 2009–2011", ", 2013", ", to 2011" or ", from 2009" for a name; empty when neither year is known. */
+function span(begin, end) {
+  if (begin && end) return begin === end ? `, ${begin}` : `, ${begin}–${end}`;
+  if (end) return `, to ${end}`;
+  return begin ? `, from ${begin}` : '';
 }
